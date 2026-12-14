@@ -1,0 +1,1383 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.9in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx,booktabs,amsmath,amssymb,microtype,xcolor,array}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[round,authoryear]{natbib}
+\usepackage[colorlinks,allcolors=blue!60!black]{hyperref}
+\graphicspath{{figures/}}
+\newcommand{\mas}{\ensuremath{\,\mathrm{mas}}}
+\newcommand{\masyr}{\ensuremath{\,\mathrm{mas\,yr^{-1}}}}
+\newcommand{\uasyr}{\ensuremath{\,\mu\mathrm{as\,yr^{-1}}}}
+\newcommand{\Gaia}{\textit{Gaia}}
+\newcommand{\col}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\kH}{k_H}
+\newcommand{\sA}{\sigma_A}
+\newcommand{\kG}{k_G}
+\setlength{\tabcolsep}{4pt}
+\newcommand{\arcdeg}{\ensuremath{^\circ}}
+\newcommand{\arcsec}{\ensuremath{^{\prime\prime}}}
+
+\title{HipTyc-DR4: Hipparcos and Tycho-2 positions\\ calibrated against \Gaia{} DR4}
+\date{Draft, 2026 December 7 --- catalogue version v0.4}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Positions measured by Hipparcos around 1991, compared with \Gaia{} a quarter of a century later, reveal companions
+whose periods are too long for \Gaia{} alone. We present a calibration of the Hipparcos (2007 reduction) and Tycho-2
+observed positions against \Gaia{} Data Release 4, built for orbit fitting with DR4 epoch astrometry, together with an
+edition against DR3 produced by the same code. The calibrated datum is the position (and, for Hipparcos, the parallax)
+near 1991, compared with the \Gaia{} solution propagated back to the same epoch. Hipparcos enters only through a per-star
+linear operator built from its scan geometry. Its errors are the published covariance times $\kH=1.020$ plus an error
+floor of $\sA=2.28\mas$ on each one-dimensional measurement, propagated through that operator; one floor explains the
+underestimated errors of bright stars, the correlated errors of neighbouring stars, and, without further adjustment,
+the errors of the Hipparcos proper motions. The \Gaia{} DR4 formal errors of these bright stars must be multiplied by
+1.65 at $G<6$, 1.9--2.0 at $G=6$--9 and 2.3 at $G>9$, and by a further 1.92 for stars whose DR4 astrometry is of
+non-single-star origin (with a marker taken from DR3 instead, these multipliers come out up to 28\% larger: perturbations
+that only DR4 itself flags are then absorbed into the error scale); an additive \Gaia{} error floor is rejected by held-out
+likelihood. Companions are modelled by a
+parallax-scaled mixture whose weights depend on a \Gaia-internal marker, the release's own RUWE; no star is removed by a
+threshold. The frame difference is
+modelled as a rotation depending on magnitude and colour plus vector spherical harmonics. Against DR4, the
+Hipparcos frame is rotated by $(-0.44,-1.23,+0.37)\mas$ at J1991.25, independent of magnitude and colour; the
+magnitude- and colour-dependent rotations of up to $100\uasyr$ seen with DR3 have essentially disappeared. The DR4
+long-baseline constraint is 1.6--4.5 times more precise than with DR3 for $Hp<8$ and is dominated by the Hipparcos
+error fainter than $Hp\approx6$. Compared with the Hipparcos--\Gaia{} Catalog of Accelerations (EDR3), the DR4 uncertainties on the
+proper-motion anomaly are 4.2 times smaller at $G<5$ and 1.3--1.4 times smaller at $G=6$--8. The difference between
+the DR3 and DR4 residuals of the same star, which contains no Hipparcos error, has a normalised width of 0.87--1.00,
+confirming the \Gaia{} error scales of both releases to within $\sim$15\% independently of Hipparcos. Tycho-2 adds a calibrated
+25-year baseline for 2.4 million further stars. Its observed position is not a measurement at the published epoch but
+a full-mission average of star-mapper transits, reduced to that epoch with an a-priori proper motion; we provide the
+scan design of every Tycho-2 entry so that an orbit can be forward-modelled through it.
+\end{abstract}
+
+\tableofcontents
+
+%======================================================================
+\section{Introduction}
+\label{sec:intro}
+
+A star with an unseen companion orbits the centre of mass of the system, and astrometry measures the photocentre,
+which for a faint companion follows the star. Over a mission of a few years, a companion with a period of decades
+produces an almost linear drift that the mission's own fit absorbs into the proper motion: a single mission cannot tell
+a constant velocity from a slow orbit. Two missions 25 years apart can. The mean motion between the two epochs (the
+``long-baseline'' proper motion) is close to the motion of the centre of mass, while each mission's own proper motion
+includes the orbital velocity at its epoch. For a star at distance $d$ the difference corresponds to a tangential
+velocity anomaly
+\begin{equation}
+\Delta v_t\,[\mathrm{m\,s^{-1}}] \simeq 4.74\,\Delta\mu\,[\mu\mathrm{as\,yr^{-1}}]\times d\,[\mathrm{pc}]/1000 ,
+\end{equation}
+so a precision of $30\uasyr$ corresponds to 7\,m\,s$^{-1}$ at 50\,pc. This is enough to detect brown dwarfs and giant
+planets at several au around nearby stars, and the Hipparcos--\Gaia{} baseline has become a standard input for
+dynamical masses of directly imaged companions and for joint fits with radial velocities.
+
+The position difference and the proper-motion difference are the same quantity viewed two ways. If
+$\mathbf x_{\rm Hip}(t_\star)$ is the Hipparcos position at epoch $t_\star$ and $\mathbf x_G$, $\boldsymbol\mu_G$ the
+\Gaia{} position and proper motion at its reference epoch $t_{\rm ref}$, the long-baseline motion is
+$\boldsymbol\mu_{HG}=[\mathbf x_G-\mathbf x_{\rm Hip}(t_\star)]/(t_{\rm ref}-t_\star)$ and the position difference at
+$t_\star$ is
+\begin{equation}
+\mathbf d=\mathbf x_{\rm Hip}(t_\star)-\big[\mathbf x_G+\boldsymbol\mu_G\,(t_\star-t_{\rm ref})\big]
+=(t_{\rm ref}-t_\star)\,(\boldsymbol\mu_G-\boldsymbol\mu_{HG}) .
+\label{eq:d}
+\end{equation}
+Divided by the baseline, $\mathbf d$ is the proper-motion anomaly of \citet{kervella19,kervella22} and the
+$\boldsymbol\mu_G-\boldsymbol\mu_{HG}$ of the Hipparcos--\Gaia{} Catalog of Accelerations
+\citep[HGCA;][]{brandt18,brandt21} (perspective terms aside; Sect.~\ref{sec:persp}).
+
+Everything then depends on the error budget. The Hipparcos and \Gaia{} catalogue errors are both underestimated for
+bright stars, the two reference frames differ, and a quarter or more of all stars are genuinely perturbed by
+companions. The calibration has to separate these. This paper describes a calibration designed for a specific use:
+forward modelling of each mission's data, in particular the \Gaia{} DR4 epoch astrometry, within threshold-free
+population inference over all stars. It also serves the HGCA-style use with a \Gaia{} catalogue solution. We provide
+one catalogue per \Gaia{} release; the DR4 edition is the main product, and the DR3 edition, built by the same code,
+serves users of the DR3 catalogue solution and provides a direct test of the \Gaia{} error scales.
+
+\subsection{Previous work}
+
+\citet{kervella19} combined Hipparcos (2007 reduction) with \Gaia{} DR2 into a catalogue of proper-motion anomalies
+with companion-mass sensitivity curves; \citet{kervella22} updated it to EDR3, added the anomaly at the Hipparcos epoch
+and searched for resolved common-proper-motion companions. \citet{brandt18,brandt21} built the HGCA, whose distinctive
+step is a cross-calibration of the three proper motions (Hipparcos, \Gaia, and the long-baseline motion) onto a common
+frame with realistic errors. Its EDR3 edition uses a 60/40 combination of the 1997 and 2007 Hipparcos reductions with
+rescaled errors plus an additive term, inflates the \Gaia{} EDR3 errors by 1.37 (calibrated on radial-velocity
+standards), and corrects locally variable frame rotations as well as the magnitude- and colour-dependent rotation of
+the bright EDR3 frame \citep[see also][]{cantatgaudin21}. The HGCA is used through \textsc{orvara} \citep{brandt21orvara}
+and other orbit codes.
+
+Fitting an orbit properly requires knowing how each mission's fit responds to it. \citet{brandt21htof} released
+\textsc{htof}, which reproduces the Hipparcos and \Gaia{} five-parameter fits from the intermediate astrometric data
+(IAD) and the \Gaia{} scanning law, and identified corrupted records in the 2014 release of the 2007 IAD.
+\citet{brandt23} showed that the 2007 IAD are overfitted: the attitude solution absorbed part of the errors of the bright
+stars on which it was fitted, so their residuals are too small and their parameter errors underestimated. The error
+floor measured here (Sect.~\ref{sec:floor}) is the same effect, measured in the catalogue parameters against \Gaia.
+BINARYS \citep{leclerc23} forward-models the Hipparcos response to resolved and unresolved binaries. For Tycho-2, the
+Tycho--\Gaia{} Astrometric Solution \citep{michalik15,lindegren16} used Tycho-2 positions as priors for \Gaia{} DR1; the
+Tycho--\Gaia{} Catalogue of Accelerations (TGCA; Blakely et al., in prep.) calibrates Tycho-2--\Gaia{} proper-motion
+anomalies. The Tycho-2 part of the present catalogue adopts its error-model form and products
+(Sect.~\ref{sec:tycho}).
+
+\subsection{Design choices}
+\label{sec:design}
+
+Table~\ref{tab:design} summarises where this catalogue differs from the HGCA and what each choice is meant to buy.
+
+\begin{table}[t]
+\centering\small
+\caption{Design of this catalogue compared with the HGCA (EDR3 edition).}
+\label{tab:design}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}p{4.8cm}}
+\toprule
+& HGCA (EDR3) & This catalogue & What the choice buys\\
+\midrule
+Quantity calibrated & three proper motions & position near 1991 and parallax; Hipparcos proper motions also given & the independent information when \Gaia{} is fitted at the epoch level\\
+Hipparcos input & 60/40 composite of the 1997 and 2007 reductions & 2007 reduction, through each star's scan-geometry operator & an exact forward model of what an orbit does to the Hipparcos values\\
+Hipparcos errors & rescaled composite errors plus an additive term & published covariance $\times\kH$ plus a floor per one-dimensional measurement & the right size and shape of each star's error; predicts neighbour correlations and the proper-motion errors\\
+\Gaia{} errors & $\times1.37$, from RV standards & per-magnitude multiplier, and a factor for non-single-star origin, fitted jointly & a split of the error budget consistent across all stars\\
+Perturbed stars & inflation calibrated on RV standards & mixture over all stars with parallax-scaled companion terms, weights conditioned on a \Gaia{} marker & every star used; no threshold\\
+Frame & local corrections + magnitude/colour corrections & rotation($G$, colour) + vector spherical harmonics to degree 10, inside the same likelihood & a smooth global model with stated uncertainty for every star\\
+Perspective & -- & fitted inside the calibration; given separately, not applied to the data columns & users apply their own radial velocity\\
+Cross-match & one counterpart & best counterpart plus all candidates & close pairs can be modelled downstream\\
+Releases & one per release & one per release, same code; compared quantitatively & a test of the \Gaia{} error scale free of Hipparcos\\
+Fainter stars & -- & Tycho-2 observed positions, calibrated separately & a baseline for 2.4 million more stars\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Positions rather than proper motions.} When \Gaia's own measurements are fitted, as DR4 epoch astrometry
+allows, \Gaia's position and proper motion are part of the model, not data to be compared. What Hipparcos then adds is
+essentially one position near 1991: a 1\mas{} position error over 26 years is worth $0.04\masyr$, against
+$\sim1\masyr$ for the Hipparcos proper motion itself. The calibrated position also contains everything the HGCA's
+$\boldsymbol\mu_{HG}-\boldsymbol\mu_G$ contains (Eq.~\ref{eq:d}), so the catalogue serves both uses.
+
+\paragraph{The 2007 reduction through its operator.} A forward model needs the response of the catalogue values to a
+displacement of the star. For one reduction this is a linear operator built from the star's scan geometry
+(Sect.~\ref{sec:operator}); a weighted average of two reductions with different attitude models and rejections has no
+single operator. The gain from averaging is also small: the best blend of the two reductions reduces the scatter
+against \Gaia{} by only 2--4\%, and not at all for $Hp<6$.
+
+\paragraph{A floor per measurement rather than an inflation factor.} The evidence (Sect.~\ref{sec:floor}) points to
+noise common to every star in the field of view at a given moment and independent of the star's brightness: attitude
+noise. Added to each one-dimensional measurement and carried through each star's operator, it gives each star an error
+of the right shape, the right dependence on brightness with one parameter, and the observed correlation between
+neighbouring stars.
+
+\paragraph{A mixture over all stars.} Selecting ``single'' stars for calibration is circular: the calibration decides
+which stars look single. Every star with a clean Hipparcos solution is used, perturbed stars are described by companion
+terms, and a \Gaia-internal marker sets how likely each term is a priori. This is the same principle as the population
+models these data feed: no thresholds, and information from sub-threshold stars is kept.
+
+%======================================================================
+\section{What \Gaia{} DR4 changes}
+\label{sec:dr4}
+
+\Gaia{} DR4 \citep{gaiadr4} is based on 66 months of observations (DR3: 34), has reference epoch J2017.5 (DR3:
+J2016.0), and publishes epoch astrometry for every source. Six differences matter for this calibration.
+
+\begin{enumerate}
+\item \textbf{Precision.} For the calibration stars, the formal DR4 errors propagated to 1991 are 3.5 times smaller than
+  DR3's (5.5 times for $Hp<6$), and the baseline grows from 24.75 to 26.25\,yr. The larger DR4 error multipliers
+  (Sect.~\ref{sec:gaiaterm}) reduce the gain in the calibrated errors. The propagated \Gaia{} error, which dominated the
+  1991 comparison with DR3 for $Hp\lesssim9$, now falls below the Hipparcos error for $Hp\gtrsim6$
+  (Sect.~\ref{sec:releases}).
+\item \textbf{Non-single-star astrometry.} Where a non-single-star (NSS) model was preferred, the DR4 \texttt{gaia\_source}
+  table carries that model's astrometry, and for some solution types it leaves the parallax and proper motion empty
+  (a documented issue of the release). For all 1,626,866 such sources brighter than $G=13.5$ we use instead the source's
+  single-star AGIS solution from \texttt{all\_source\_astrometry}. These rows (flag \col{nss_origin}) are 20,855 of the
+  96,337 Hipparcos calibration stars, against 4,872 DR3 calibration stars with an NSS solution. Their formal errors are
+  2.5--3 times those of single stars of the same magnitude, but still too small (Sect.~\ref{sec:gaiaterm}).
+\item \textbf{Resolution.} DR4 resolves more close neighbours: 13,143 Hipparcos entries have two or more \Gaia{}
+  candidates within the search radius (DR3: 5,548). The calibration sample, which requires one unambiguous counterpart,
+  is correspondingly smaller (96,337 against 99,883), while 117,715 entries have a counterpart (DR3: 115,816).
+\item \textbf{The frame.} Propagated to J1991.25, the DR4 bright reference frame is rotated with respect to Hipparcos by
+  a nearly rigid $\sim$1.3\mas, with negligible magnitude and colour dependence (Sect.~\ref{sec:frame}); the large
+  magnitude- and colour-dependent rotations of the DR3 bright frame are gone.
+\item \textbf{Parallax convention.} DR4 publishes a per-source \texttt{tentative\_parallax\_bias} $Z$ (to be subtracted).
+  The fitted Hipparcos$-$\Gaia{} parallax offset is $+0.121\pm0.003\mas$ with the parallaxes as published and
+  $+0.064\pm0.003\mas$ with $Z$ subtracted, in agreement with the $0.063\pm0.003\mas$ of \citet{fabricius26}.
+\item \textbf{The \Gaia{} error scale.} The excess over the formal errors is larger than in DR3 (nearly equal at $G<6$)
+  and grows towards fainter magnitudes, from 1.65 to 2.3 (Sect.~\ref{sec:gaiaterm}). That DR4's formal errors are optimistic for bright stars is
+  consistent with \citet{fabricius26}, who find the proper-motion errors of fainter stars underestimated by a factor of
+  $\sim$1.3 in a comparison with HST.
+\end{enumerate}
+
+The structure of the catalogue and of the model is the same for both releases, including the definition of the
+companion marker, which each release computes from its own RUWE (Sect.~\ref{sec:marker}); only the fitted numbers
+differ, plus one model element that only DR4 supports (the split of the mixture classes by NSS origin).
+
+%======================================================================
+\section{Data}
+\label{sec:data}
+
+\subsection{The Hipparcos 2007 reduction as a linear operator}
+\label{sec:operator}
+
+Hipparcos (1989.85--1993.21) measured, at each transit, the one-dimensional position of the star along the scan
+direction (the abscissa) through a modulating grid of period 1.2\arcsec. The 2007 reduction \citep{vl07} publishes for
+each abscissa the epoch $t_i$ (years from J1991.25), the scan direction $\psi_i$, the parallax factor $\Pi_i$, a formal
+error $\sigma_i$ and the residual. The catalogue solution is weighted linear least squares,
+\begin{equation}
+a_i=\cos\psi_i\,\Delta\alpha^*+\sin\psi_i\,\Delta\delta+\Pi_i\,\varpi+t_i\cos\psi_i\,\mu_{\alpha^*}+t_i\sin\psi_i\,\mu_\delta,
+\qquad \boldsymbol\theta=\mathsf H\,\mathbf a,\qquad
+\mathsf H=(\mathsf A^{\!\top}\mathsf W\mathsf A)^{-1}\mathsf A^{\!\top}\mathsf W,
+\end{equation}
+with $\mathsf W=\mathrm{diag}(\sigma_i^{-2})$. $\mathsf H$ is the operator: a companion that displaces the photocentre
+by $\delta a_i$ along the scan shifts the catalogue parameters by exactly $\mathsf H\,\delta\mathbf a$. Two covariance
+matrices follow from the geometry alone,
+\begin{equation}
+\mathsf C_{\rm cat}=u^2(\mathsf A^{\!\top}\mathsf W\mathsf A)^{-1},\qquad \mathsf C_A=\mathsf H\mathsf H^{\!\top},
+\end{equation}
+where $u=\sqrt{\chi^2/\nu}$ is the star's unit-weight error. $\sqrt{\mathrm{diag}\,\mathsf C_{\rm cat}}$ reproduces the
+published errors to 0.5\% (Fig.~\ref{fig:operator}). $\mathsf C_A$ is the covariance of the solution when every abscissa
+receives 1\mas{} of extra, unweighted noise.
+
+The residuals are used only for $u$ and for one consistency check: they must be orthogonal to the solution. 6,490 stars
+fail it because of shifted records in the 2014 files \citep{brandt21htof}. Generalising their repair to one, two or
+three shifted records per star repairs 6,219 of them; 271 remain and are flagged. The residuals are never fitted.
+The position is evaluated at the epoch where its variance is smallest,
+$t_\star=-(C_{\alpha\mu_\alpha}+C_{\delta\mu_\delta})/(C_{\mu_\alpha\mu_\alpha}+C_{\mu_\delta\mu_\delta})$
+(median $|t_\star|=0.11$\,yr).
+
+\begin{figure}[t]
+\centering\includegraphics[width=\textwidth]{hip_operator.pdf}
+\caption{The Hipparcos operator. Left: ratio of the operator error to the catalogue error from geometry alone. Middle:
+the same after multiplying by the unit-weight error $u$. Right: shift of the solution implied by the published
+residuals, before and after the repair of shifted records.}
+\label{fig:operator}
+\end{figure}
+
+\subsection{\Gaia{} and the propagation}
+The \Gaia{} five- or six-parameter solution is propagated rigorously \citep[][Vol.~1, \S1.5.5]{esa97} from its
+reference epoch to $1991.25+t_\star$, and its covariance through the Jacobian $\mathsf J$ of the propagation. The
+implementation agrees with \textsc{astropy} to 0.07\mas{} for Barnard's star over the full baseline.
+
+\subsection{Cross-match}
+Every \Gaia{} source within 4\arcsec{} of the Hipparcos position propagated to the \Gaia{} epoch is kept as a candidate
+(132,171 candidates for DR4). The counterpart is the candidate with a proper motion that lies closest to the Hipparcos
+position after back-propagation. The full candidate table is distributed, non-unique, so that close pairs can be
+modelled downstream.
+
+\subsection{The calibration sample}
+The calibration is fitted to the stars with a plain five-parameter Hipparcos solution, consistent scan records, one
+unambiguous \Gaia{} counterpart with a proper motion, and a positive \Gaia{} parallax: 96,337 stars for DR4 and 99,883
+for DR3. These are selections on data quality, not on the residual. Every entry, including those with non-standard
+Hipparcos solutions, receives the calibrated quantities.
+
+%======================================================================
+\section{The calibration model}
+\label{sec:model}
+
+\subsection{Datum and likelihood}
+For each star the datum is the 3-vector
+$\mathbf y_i=(\Delta\alpha^*,\Delta\delta,\Delta\varpi)_i$, Hipparcos minus \Gaia{} at $t_{\star,i}$, with covariance
+pieces $\mathsf C_{H,i}$ and $\mathsf C_{A,i}$ (the position-at-$t_\star$ and parallax rows of the two Hipparcos
+matrices), $\mathsf C_{G,i}=\mathsf J\boldsymbol\Sigma_{\Gaia}\mathsf J^{\!\top}$, and $\mathsf C_{RV,i}$, the rank-one
+effect of the radial-velocity uncertainty (Sect.~\ref{sec:persp}). Position and parallax are fitted together because
+the parallax difference is the cleanest handle on the Hipparcos errors: it is almost immune to companions, and \Gaia's
+parallax errors are negligible against Hipparcos'. The likelihood is
+\begin{equation}
+\mathbf y_i\sim\sum_{j=0}^{9}\sum_{o=0}^{1}w_{c_i,j}\,\pi_o\;
+\mathcal N\!\Big(\mathsf X_i\boldsymbol\beta,\ \mathsf S_i+\mathrm{diag}\big(s_j^2\varpi_i^2,\,s_j^2\varpi_i^2,\,v_o\big)\Big),
+\qquad
+\mathsf S_i=\kH^2\,\mathsf C_{H,i}+\sA^2\,\mathsf C_{A,i}+\kG(G_i,n_i)^2\,\mathsf C_{G,i}+\mathsf C_{RV,i},
+\label{eq:like}
+\end{equation}
+with the elements listed in Table~\ref{tab:symbols}. The DR4 model has 431 free parameters (nine scale parameters, the
+mixture weights of 16 classes, and 277 mean coefficients) for 96,337 stars.
+
+\begin{table}[t]
+\centering\small
+\caption{Elements of the likelihood (Eq.~\ref{eq:like}).}
+\label{tab:symbols}
+\begin{tabular}{lp{12.5cm}}
+\toprule
+$\kH$ & multiplier of the published Hipparcos covariance\\
+$\sA$ & error floor per Hipparcos abscissa [mas], carried through each star's operator\\
+$\kG(G,n)$ & multiplier of the propagated \Gaia{} covariance: a value per magnitude bin (edges $G=6,7,8,9,10$) times
+  $k_{G,\rm NSS}$ if the \Gaia{} row is of NSS origin ($n=1$)\\
+$j=0$ & the core: an unperturbed star ($s_0=0$)\\
+$j=1\ldots8$ & companion components of fixed scale $s_j=0.03,0.1,\ldots,100\mas$ per mas of parallax (half-dex steps)\\
+$j=9$ & a 300\mas{} component for mismatches and gross errors\\
+$o$ & parallax-outlier component ($v_1=9\mas^2$, fraction $\pi_1=0.002$)\\
+$c_i$ & mixture class of the star: \Gaia{} marker class, split by NSS origin for DR4 (Sect.~\ref{sec:marker})\\
+$\mathsf X_i\boldsymbol\beta$ & frame term (Sect.~\ref{sec:frame}) and a global parallax offset\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The weights and mean coefficients are found by expectation--maximisation (both are closed-form given the
+responsibilities), alternated with quasi-Newton steps on the scale parameters. Data simulated from fitted models and
+refitted from the default starting point return the inputs to about 1\% in every scale parameter. The largest
+leverage of any star on the mean model is below 0.1\%.
+
+\subsection{Hipparcos error model: a floor per abscissa}
+\label{sec:floor}
+
+\paragraph{The parallax test.} The normalised Hipparcos$-$\Gaia{} parallax difference with the published errors has a
+robust width of 1.04 for the faintest stars, rising to 2.9 for $Hp<5$ (Fig.~\ref{fig:floor}, left). The published
+Hipparcos errors of bright stars are too small by a factor of up to three.
+
+\paragraph{Neighbours share their errors.} For pairs of calibration stars, the product of their parallax differences
+estimates the covariance of their Hipparcos errors (Fig.~\ref{fig:floor}, right). Below 0.5\arcdeg{} it is
+0.2--0.3\mas$^2$ at every magnitude, although the published variance ranges from 0.14 to 1.9\mas$^2$: for bright stars
+the covariance between neighbours exceeds the published variance of either star. It vanishes beyond 2\arcdeg. Hipparcos
+therefore has an additive error of about 0.5\mas{} that stars within a degree of each other have in common. The
+long-standing Pleiades parallax discrepancy is an example: in that field the mean Hipparcos$-$\Gaia{} parallax is
+$+1.13\pm0.19\mas$ against $+0.09\mas$ over the sky (DR3).
+
+\paragraph{Interpretation.} An error that is the same for bright and faint stars, propagates into parallax and position
+alike, and is shared by stars observed together is what noise on the abscissae would do if it did not depend on the
+star's brightness: attitude noise. Its covariance in the parameters is $\sA^2\mathsf C_A$. If all of a star's abscissae
+had the same formal error $s$, the total would be the published covariance times $1+\sA^2/s^2$, a multiplier that grows
+as the star gets brighter. One number predicts the whole magnitude trend (Table~\ref{tab:floor}). The published
+residuals do not show this noise because the attitude was itself fitted to the stars in the field, with the bright ones
+carrying the most weight: the fit absorbs the error and leaves it in the stellar parameters \citep{brandt23}.
+
+\begin{table}[t]
+\centering\small
+\caption{The floor per abscissa predicts the magnitude dependence of the Hipparcos parallax errors.}
+\label{tab:floor}
+\begin{tabular}{lcccccccc}
+\toprule
+$Hp$ & $<5$ & 5--6 & 6--7 & 7--8 & 8--9 & 9--10 & 10--11 & $>11$\\
+\midrule
+median formal abscissa error $s$ [mas] & 0.95 & 1.40 & 2.08 & 3.04 & 4.27 & 5.61 & 7.53 & 10.5\\
+implied multiplier $\sqrt{1+\sA^2/s^2}$, $\sA=2.28$ & 2.60 & 1.91 & 1.48 & 1.25 & 1.13 & 1.08 & 1.04 & 1.02\\
+measured width of the parallax test (DR4) & 3.02 & 2.08 & 1.61 & 1.37 & 1.21 & 1.13 & 1.08 & 1.04\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Model comparison.} On the parallax difference alone (Table~\ref{tab:plxmodels}, computed with DR3, whose
+parallax errors are as negligible here as DR4's), a single multiplier plus the floor per abscissa beats eight
+per-magnitude multipliers by $\Delta\ln\mathcal L=491$ with six fewer parameters, and an isotropic floor by 665. An
+isotropic floor added on top is fitted to zero. The error has the shape that each star's scan geometry gives it.
+
+\begin{table}[t]
+\centering\small
+\caption{Hipparcos error models compared on the parallax difference alone (core plus a 3\mas{} outlier component;
+  \Gaia{} DR3 parallaxes).}
+\label{tab:plxmodels}
+\begin{tabular}{lcc}
+\toprule
+error model & parameters & $\ln\mathcal L$\\
+\midrule
+one multiplier per $Hp$ bin (8 bins) & 10 & $-154{,}594.3$\\
+one multiplier + isotropic floor (fitted: 0.52\mas) & 4 & $-154{,}768.1$\\
+\textbf{one multiplier (1.014) + floor per abscissa (2.40\mas)} & 4 & $\mathbf{-154{,}103.1}$\\
+the same, operator covariance not multiplied by $u^2$ & 4 & $-154{,}797.4$\\
+the same, plus an isotropic floor (fitted: 0) & 5 & $-154{,}103.1$\\
+the same, plus a multiplier per bin (0.90--1.08; 1.25 at $Hp<5$) & 11 & $-154{,}075.1$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.95\textwidth]{hip_m_floor.pdf}
+\caption{Left: robust width of the normalised Hipparcos$-$\Gaia{} DR4 parallax difference with the published errors,
+with one multiplier and an isotropic floor, and with one multiplier and a floor per abscissa. Right: covariance of the
+parallax errors of two stars against their separation, by magnitude; the published variance of each class is in the
+legend.}
+\label{fig:floor}
+\end{figure}
+
+\subsection{The \Gaia{} error term}
+\label{sec:gaiaterm}
+
+At 1991 the propagated \Gaia{} covariance is almost entirely the proper-motion error times the baseline, so $\kG$ is
+effectively the factor by which the \Gaia{} proper-motion errors of these bright stars are underestimated. Positions
+alone cannot separate the Hipparcos and \Gaia{} terms, but the parallax difference fixes the Hipparcos side, the
+Hipparcos proper motions test it independently (Sect.~\ref{sec:pm}), and the difference between two releases tests the
+\Gaia{} side without Hipparcos (Sect.~\ref{sec:releases}).
+
+Several forms of the \Gaia{} term were compared by two-fold held-out likelihood, fitting on stars of odd HIP number and
+testing on even, and vice versa (Table~\ref{tab:gterm}). The adopted form has a multiplier per magnitude bin times a
+factor $k_{G,\rm NSS}$ for rows of NSS origin. For DR4:
+\begin{itemize}\itemsep0pt
+\item \textbf{The excess grows towards fainter stars} (Fig.~\ref{fig:gaiak}, Table~\ref{tab:gk}): 1.65 at $G<6$, 1.9--2.0
+  at $G=6$--9, 2.3 at $G>9$. For DR3 the multipliers are nearly flat, 1.55--1.85. The DR4 values depend on the marker:
+  with the DR3 UEVA marker of Sect.~\ref{sec:marker} in place of the DR4 RUWE, the same model gives 1.71 at $G<6$
+  rising to 2.9 at $G>10$, and $k_{G,\rm NSS}=1.77$. Stars perturbed by companions that only the DR4 data reveal then
+  remain in the quiet classes, and their excess scatter is absorbed into the error scale, most of all at faint
+  magnitudes.
+\item \textbf{It is multiplicative, not additive.} With a free multiplier, an additive \Gaia{} proper-motion floor and an
+  additive position floor are both fitted to zero; fixing the proper-motion floor at $0.02\masyr$ (the size that would
+  explain the magnitude trend additively) costs $\Delta\ln\mathcal L=-3{,}581$.
+\item \textbf{NSS-origin rows need a further factor of 1.92} (DR3: 2.09). This factor absorbs the photocentre motion that
+  a single-star solution of a star \Gaia{} found to be non-single cannot describe; it is a property of those stars, not of
+  the \Gaia{} error model. After it is applied, the core width of NSS-origin stars is 0.93--0.98 up to RUWE 4 and
+  1.01--1.03 above (Fig.~\ref{fig:nss}); without it the width rises from 1.1 to 1.9 with RUWE.
+\end{itemize}
+The catalogue gives both parts separately (\col{gaia_k_mag}, \col{gaia_k_nss}), because a fit that models the orbit from
+the epoch astrometry should apply only the per-magnitude part (Sect.~\ref{sec:recipeB}). After the adopted model, the
+core-weighted whitened width of the residuals is 0.98--1.04 in every magnitude bin for DR4 and 0.96--1.02 for DR3
+(Fig.~\ref{fig:gaiak}, right).
+
+\begin{table}[t]
+\centering\small
+\caption{Forms of the \Gaia{} term compared by two-fold held-out log-likelihood, relative to a single global
+  multiplier. ``Split'': mixture classes split by NSS origin (Sect.~\ref{sec:marker}). The Hipparcos-side parameters
+  $\kH/\sA$ are fold averages; dashes: not run. These comparisons were made with the DR3 UEVA significance as the marker
+  for both releases (Sect.~\ref{sec:marker}); with the adopted marker the DR4 model has $\kH/\sA=1.020/2.28$.}
+\label{tab:gterm}
+\begin{tabular}{lrcrc}
+\toprule
+form of the \Gaia{} term & DR4 gain & DR4 $\kH/\sA$ & DR3 gain & DR3 $\kH/\sA$\\
+\midrule
+one global $\kG$ & 0 & 1.022 / 2.19 & 0 & 1.010 / 2.37\\
+$\kG$ per magnitude bin & $+495$ & 0.990 / 2.26 & $+115$ & 1.007 / 2.38\\
+$\kG$ + additive position floor & $-0$ & 1.022 / 2.19 & -- & --\\
+$\kG$ + \Gaia{} proper-motion floor (fitted: 0) & $-0$ & 1.022 / 2.19 & -- & --\\
+$\kG$ + proper-motion floor fixed at $0.02\masyr$ & $-3{,}581$ & 0.977 / 2.11 & -- & --\\
+proper-motion floor alone, $\kG=1$ & $-1{,}512$ & 1.019 / 2.40 & -- & --\\
+$\kG\times k_{G,\rm NSS}$ & -- & -- & $+145$ & 1.008 / 2.36\\
+\textbf{$\kG$ per magnitude bin $\times\,k_{G,\rm NSS}$} & $\mathbf{+1{,}045}$ & 1.006 / 2.26 & $\mathbf{+255}$ & 1.006 / 2.37\\
+$\kG$ per magnitude bin, split & $+11{,}429$ & 0.995 / 2.26 & -- & --\\
+\textbf{$\kG$ per magnitude bin $\times\,k_{G,\rm NSS}$, split} & $\mathbf{+11{,}852}$ & 1.011 / 2.26 & $-86$ & 1.006 / 2.37\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering\small
+\caption{Adopted multipliers of the formal \Gaia{} errors (\col{gaia_k_mag}); rows of NSS origin are further
+  multiplied by $k_{G,\rm NSS}$ = 1.92 (DR4) or 2.09 (DR3).}
+\label{tab:gk}
+\begin{tabular}{lcccccc}
+\toprule
+$G$ & $<6$ & 6--7 & 7--8 & 8--9 & 9--10 & $>10$\\
+\midrule
+DR4 & 1.65 & 1.98 & 1.93 & 2.01 & 2.28 & 2.28\\
+DR3 & 1.64 & 1.82 & 1.56 & 1.55 & 1.78 & 1.85\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering\includegraphics[width=\textwidth]{gaia_factor.pdf}
+\caption{Left: adopted multiplier of the formal \Gaia{} errors by magnitude, for DR3 and DR4; the HGCA's EDR3 value is
+shown for reference. Right: core-weighted whitened width of the position residuals after the full model, by magnitude.}
+\label{fig:gaiak}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\begin{minipage}{0.49\textwidth}\centering\includegraphics[width=\textwidth]{nss_ruwe.pdf}\end{minipage}
+\begin{minipage}{0.49\textwidth}\centering\includegraphics[width=\textwidth]{marker.pdf}\end{minipage}
+\caption{Left: DR4 core-weighted whitened width against the RUWE of the single-star solution, for single-star rows and
+for rows of NSS origin with and without $k_{G,\rm NSS}$. Right: prior weight of the unperturbed component by class of
+the \Gaia{} marker (Sect.~\ref{sec:marker}), for DR3 and, split by NSS origin, for DR4.}
+\label{fig:nss}
+\end{figure}
+
+\subsection{Companions and the \Gaia{} marker}
+\label{sec:marker}
+
+\paragraph{Parallax-scaled companion terms.} A companion displaces the star by an angle proportional to the parallax
+for a given orbit in au. The companion components are therefore scaled with parallax: a displacement $s\varpi$ over
+26\,yr is a tangential velocity anomaly of $0.18\,s$\,km\,s$^{-1}$, so the components span 6\,m\,s$^{-1}$ to
+18\,km\,s$^{-1}$. This beats components of constant angular size by $\Delta\ln\mathcal L=2{,}685$ (DR3).
+
+\paragraph{The marker.} A companion with a period of a few years also perturbs \Gaia's own single-star fit and raises
+its unit-weight error. The marker is the release's own RUWE, taken through the Wilson--Hilferty cube root of
+RUWE$^2$, $x=\mathrm{RUWE}^{2/3}$, and standardised empirically in bins of $G$ (edges 4, 5, 6, 7, 8, 9, 10) as
+$z=(x-\tilde x)/(\tilde x-x_{16})$, where $\tilde x$ is the median and $x_{16}$ the 16th percentile of the Hipparcos
+counterparts in the bin: the lower half-width measures the scatter of unperturbed stars, and the upper side holds the
+signal. Any normalisation applied to RUWE by the release cancels in $z$. The two bright bins are needed because the DR3
+RUWE rises steeply for the brightest stars: with a single bin for $G<6$, 90\% of the 376 DR3 calibration stars
+brighter than $G=4$ have $z\ge3$, and with the bright bins 3\% do (10\% of all 544 DR3 counterparts brighter than
+$G=4$). For DR4 rows of NSS origin the RUWE is that of
+the single-star AGIS solution used for the astrometry (Sect.~\ref{sec:dr4}), so the marker means the same for all rows.
+Mixture weights are fitted for seven classes of $z$ ($<1$, 1--2, 2--3, 3--5, 5--10, 10--30, $>30$) and for stars without
+a marker (DR4 sources without a RUWE, five-parameter solutions: 2,957 of the 117,715 counterparts and 172 calibration
+stars; none in DR3). For DR4 each class is further split by NSS origin, which carries information the RUWE of the
+single-star fit does not: 2,577 of the 66,594 calibration stars with $z<1$ have astrometry of NSS origin. In the
+comparison of Table~\ref{tab:gterm} the split improves the DR4 held-out likelihood by $\approx$10,800; it lowers DR3's
+and is not used there. No star is cut: the classes only let the prior probability of each companion scale depend on
+the marker, which is a property of the \Gaia{} data alone.
+
+\paragraph{Choice of marker.} Candidate markers were compared by two-fold held-out likelihood with the production model
+(Table~\ref{tab:marker}): the RUWE marker above, and the same with a single bin for $G<6$; the raw unit-weight error $\chi^2_{AL}/(N-p)$ of the same solution,
+standardised in the same way; and the significance of the unit-weight error variance (UEVA) of the DR3 fit,
+$\chi^2_{AL}/(N-p)\times(\sigma_{\rm att}^2+\sigma_{AL}^2)$, against its single-star expectation, with the per-star noise
+calibration of the G23H catalogue (Thompson et al.\ 2026). On DR4 the release's own RUWE beats the DR3 UEVA marker by
+$\Delta\ln\mathcal L\approx3{,}200$. On DR3 the RUWE recovers 98\% of the gain of the UEVA marker, without an external
+catalogue. The bright bins gain $\Delta\ln\mathcal L=364$ on DR3 and 22 on DR4. One definition therefore serves every release, and on each it is computed from that release's data alone.
+
+\begin{table}[t]
+\centering\small
+\caption{Held-out log-likelihood gain of each marker relative to no marker (two folds by HIP parity, summed; production
+  model form). The unit-weight error is standardised with a single bin for $G<6$.}
+\label{tab:marker}
+\begin{tabular}{lrr}
+\toprule
+marker & DR4 & DR3\\
+\midrule
+DR3 UEVA significance (G23H) & $+9{,}169$ & $+13{,}458$\\
+\textbf{the release's own RUWE} (bins from $G=4$) & $\mathbf{+12{,}371}$ & $\mathbf{+13{,}130}$\\
+the release's own RUWE, single bin for $G<6$ & $+12{,}349$ & $+12{,}766$\\
+the release's own unit-weight error $\chi^2_{AL}/(N-p)$ & $+11{,}152$ & $+10{,}029$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The weights behave as a cut would, without a threshold (Fig.~\ref{fig:nss}, right). For single-star DR4 rows the prior
+core weight is 0.84 below $z=1$, 0.67 at 1--2, 0.40 at 2--3, at most 0.14 at 3--30 and zero above 30; at 3--30 the weight
+moves between the core and the smallest companion component (6\,m\,s$^{-1}$), which these data barely distinguish.
+Among NSS-origin rows the core weight is 0.16 even for the quietest class. Averaged over the calibration stars, the
+posterior core probability is 0.74 for single-star rows and 0.07 for NSS-origin rows. A marker built from the DR4 epoch
+astrometry (accelerations, orbital curvature) and the DR4 epoch radial velocities could be more informative still; the
+marker affects prior weights only.
+
+\subsection{The frame term}
+\label{sec:frame}
+
+The mean $\mathsf X_i\boldsymbol\beta$ has three parts: a small rotation whose components are piecewise-linear
+functions of $G$ (9 knots, $G=3.5$--12) plus piecewise-linear functions of $G_{\rm BP}-G_{\rm RP}$ (6 knots); vector
+spherical harmonics of degree 2--10 (234 coefficients) for sky structure; and one global parallax offset. It is fitted
+inside the same likelihood as the mixture and the scales, so that the frame and the error model are consistent; fitting
+the frame once after the mixture, with the core probabilities frozen, underestimates it at the bright end by more than
+its stated uncertainty. For stars without \Gaia{} photometry, $G$ and colour are predicted from $Hp$ and $B-V$ and the
+extra variance is included.
+
+\paragraph{Results.} With DR4 the rotation of the Hipparcos frame relative to \Gaia{} is large but simple
+(Table~\ref{tab:frame}, Figs.~\ref{fig:rotation} and~\ref{fig:framemaps}). A rigid rotation fitted to the raw
+residuals of core stars gives $\boldsymbol\varepsilon=(-0.438,-1.225,+0.370)\pm0.004\mas$ at J1991.25 (Hipparcos minus
+\Gaia{}, in the convention of \citealt{lindegren21dravins}), the same in every magnitude bin to within 0.04\mas. This
+agrees with the $(-0.401,-1.138,+0.335)\pm0.004\mas$ found by \citet{fabricius26}; the differences of 0.04--0.09\mas{}
+are what different samples, weights and the epoch $t_\star$ rather than J1991.25 can produce. With DR3 the raw rotation is
+smaller overall but varies strongly with magnitude: $+0.70\mas$ in $x$ for $Hp<6$ against $-0.25$ at $Hp=8$--10. Relative
+to $G=7$--10, the DR3 rotation reaches a spin of $100\pm5\uasyr$ at $G=4$--5, $41\uasyr$ at $G=5$--6 and $45\uasyr$ for
+the reddest stars, consistent with the known bright-star rotation of the EDR3/DR3 frame \citep{cantatgaudin21}. With DR4
+it is below $4\uasyr$ at every magnitude from $G=4$ to 13 and every colour, and $16\pm3\uasyr$ only for the 613 stars
+brighter than $G=4$.
+
+After the model, the residual rigid rotation is at most 0.03\mas{} in any magnitude bin for DR4 (DR3: up to 0.09\mas{}
+at $Hp<6$, comparable to the 0.06--0.07\mas{} uncertainty of the raw rotation there), and the
+medians over $\sim$215 deg$^2$ cells have rms 0.08/0.07\mas{} in $\alpha^*/\delta$ for DR4 (DR3: 0.13/0.09\mas),
+consistent with the shared Hipparcos floor (Sect.~\ref{sec:spatial}), which no smooth field can remove with $\sim$3
+stars per square degree. The held-out gain of the harmonic field rises steeply up to degree 6--8, is flat from 8 to 12,
+and grows slowly beyond; degree 10 is adopted. The formal uncertainty of the frame term (median $\sim$0.05\mas)
+describes the fitted field; the remaining structure is already in each star's covariance through $\sA$, but its
+correlation between neighbours is not represented in any per-star column.
+
+\begin{table}[t]
+\centering\small
+\caption{Rigid rotation $\boldsymbol\varepsilon$ [mas] between Hipparcos and back-propagated \Gaia{} at J1991.25 fitted
+  to core calibration stars (Hipparcos minus \Gaia), before and after the frame term. Uncertainties of the raw values are
+  0.003--0.02\mas{} (0.06--0.07\mas{} for DR3 at $Hp<6$).}
+\label{tab:frame}
+\begin{tabular}{llrrrrrrr}
+\toprule
+& & & \multicolumn{3}{c}{raw} & \multicolumn{3}{c}{after the frame term}\\
+\cmidrule(lr){4-6}\cmidrule(lr){7-9}
+release & $Hp$ & $N$ & $\varepsilon_x$ & $\varepsilon_y$ & $\varepsilon_z$ & $\varepsilon_x$ & $\varepsilon_y$ & $\varepsilon_z$\\
+\midrule
+DR4 & all & 62,773 & $-0.438$ & $-1.225$ & $+0.370$ & $-0.000$ & $+0.003$ & $+0.003$\\
+DR4 & $<6$ & 2,195 & $-0.470$ & $-1.221$ & $+0.403$ & $-0.032$ & $-0.003$ & $+0.018$\\
+DR4 & 6--8 & 15,798 & $-0.432$ & $-1.231$ & $+0.377$ & $+0.003$ & $+0.005$ & $+0.000$\\
+DR4 & 8--10 & 38,044 & $-0.440$ & $-1.220$ & $+0.363$ & $+0.001$ & $+0.001$ & $+0.004$\\
+DR4 & $>10$ & 6,736 & $-0.430$ & $-1.249$ & $+0.362$ & $-0.020$ & $+0.014$ & $-0.010$\\
+\midrule
+DR3 & all & 68,052 & $-0.160$ & $-0.066$ & $-0.048$ & $-0.003$ & $-0.001$ & $+0.002$\\
+DR3 & $<6$ & 2,313 & $+0.701$ & $+0.192$ & $+0.147$ & $-0.095$ & $-0.041$ & $+0.062$\\
+DR3 & 6--8 & 18,171 & $-0.009$ & $-0.017$ & $+0.012$ & $+0.004$ & $-0.006$ & $-0.005$\\
+DR3 & 8--10 & 40,368 & $-0.247$ & $-0.118$ & $-0.073$ & $-0.006$ & $+0.000$ & $+0.007$\\
+DR3 & $>10$ & 7,200 & $-0.067$ & $+0.193$ & $-0.049$ & $-0.002$ & $+0.016$ & $-0.023$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering\includegraphics[width=\textwidth]{rotation.pdf}
+\caption{Amplitude of the fitted frame rotation, expressed as a spin over the baseline, relative to stars of $G=7$--10,
+by magnitude (left) and by colour for $6<G<10$ (right), for DR3 and DR4.}
+\label{fig:rotation}
+\end{figure}
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.9\textwidth]{frame_maps_dr4.pdf}
+\caption{Medians of Hipparcos minus back-propagated \Gaia{} DR4 for core calibration stars in HEALPix cells of
+$\sim$215\,deg$^2$, before (top) and after (bottom) the frame term. The pattern at the top is the nearly rigid rotation
+of Table~\ref{tab:frame}.}
+\label{fig:framemaps}
+\end{figure}
+
+\subsection{Perspective acceleration}
+\label{sec:persp}
+
+A star's radial motion changes its proper motion over 26 years. Of 108,487 Hipparcos stars with a DR4 radial velocity,
+the effect on the 1991 position exceeds 0.1\mas{} for 3,772, 1\mas{} for 306 and 20\mas{} for 16 (Barnard's star:
+435\mas). The calibration must include it: omitting it (tested with DR3) costs $\Delta\ln\mathcal L=441$, all from
+about 110 of the nearest stars, which would otherwise be classed as perturbed. The fit therefore uses rigorous
+propagation with the \Gaia{} radial velocity, and its uncertainty (with a 0.5\,km\,s$^{-1}$ floor) enters as
+$\mathsf C_{RV}=\sigma_v^2\,\mathbf g\mathbf g^{\!\top}$, with $\mathbf g$ the sensitivity of the position to the
+radial velocity; stars without one get $\sigma_v=30$\,km\,s$^{-1}$. The catalogue data columns are formed with zero
+radial velocity and the perspective term is given separately, so that users can apply their own radial velocity.
+
+%======================================================================
+\section{Results for Hipparcos}
+\label{sec:results}
+
+\subsection{Adopted parameters}
+
+\begin{table}[t]
+\centering\small
+\caption{Adopted parameters of the Hipparcos calibration.}
+\label{tab:params}
+\begin{tabular}{lcc}
+\toprule
+parameter & \Gaia{} DR4 & \Gaia{} DR3\\
+\midrule
+$\kH$, multiplier of the published Hipparcos covariance & 1.020 & 1.010\\
+$\sA$, floor per abscissa [mas] & 2.28 & 2.36\\
+\quad the floor in a typical star's position / parallax [mas] & 0.40 / 0.58 & 0.41 / 0.60\\
+isotropic Hipparcos floor & 0 (fitted) & 0 (fitted)\\
+\Gaia{} multiplier by magnitude & 1.65--2.28 & 1.55--1.85\\
+\Gaia{} factor for NSS-origin rows, $k_{G,\rm NSS}$ & 1.92 & 2.09\\
+parallax offset Hip$-$\Gaia{} [mas], parallaxes as published & $+0.121\pm0.003$ & $+0.087\pm0.003$\\
+\quad the same with DR4's \texttt{tentative\_parallax\_bias} subtracted & $+0.064\pm0.003$ & --\\
+calibration stars & 96,337 & 99,883\\
+\Gaia{} reference epoch; baseline & J2017.5; 26.25\,yr & J2016.0; 24.75\,yr\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:params} lists the parameters. The parallax offset includes the \Gaia{} parallax zero point of these
+bright stars and is a nuisance parameter here; with DR4's bias correction it agrees with the external estimate of the
+Hipparcos zero point \citep{fabricius26}. Both conventions are given in the model file; the catalogue's parallax
+differences use the published parallaxes.
+
+The Hipparcos parameters are nearly the same with both releases, although the \Gaia{} term differs by a factor of
+2--4. $\sA$ differs by 0.08\mas{} (3\%); fitted to the Hipparcos proper motions alone, where \Gaia{} plays no part
+(Sect.~\ref{sec:pm}), it is 2.49\mas{} (DR4 run) and 2.54\mas{} (DR3 run). The position-and-parallax fit therefore
+determines $\sA$ to about 10\%, the residual trade-off being with the \Gaia{} term, whose form is the less certain part
+of the model.
+
+\subsection{Correlated errors of neighbouring stars}
+\label{sec:spatial}
+
+For a pair of core stars, the product of their residuals divided by $\sA^2\sqrt{C_{A,i}C_{A,j}}$ estimates the fraction
+of the floor they share (Table~\ref{tab:spatial}, Fig.~\ref{fig:spatial}). In parallax, a purely Hipparcos quantity, it
+is 0.86--1.23 below 0.3\arcdeg{} (consistent with one within 1.5$\sigma$), falls to 0.02 at 2--4\arcdeg{} and to
+0.00--0.01 beyond; the scale is that of the 0.9\arcdeg{} Hipparcos field of view. With DR4 the position
+follows the parallax at every separation (to within 0.1 of the floor). With DR3 the position shares
+an additional 0.1--0.3 of the floor at 0.3--3\arcdeg{} (0.01--0.03\mas$^2$ more covariance than with DR4) that does not
+appear with DR4; it therefore comes from the DR3 side.
+
+\begin{table}[t]
+\centering\small
+\caption{Shared Hipparcos error of pairs of core stars against separation (DR4 calibration; core: $p_{\rm core}>0.5$ and
+  no residual beyond $4\sigma$). Parallax covariance: mean product of the two parallax residuals; shared fraction: the
+  same product divided by $\sA^2\sqrt{C_{A,i}C_{A,j}}$ (position: mean over $\alpha^*$ and $\delta$). Uncertainties are
+  standard errors of the mean.}
+\label{tab:spatial}
+\begin{tabular}{lrccc}
+\toprule
+separation [deg] & pairs & parallax covariance [mas$^2$] & shared fraction (parallax) & shared fraction (position)\\
+\midrule
+0--0.1 & 1,287 & $0.49\pm0.17$ & $1.23\pm0.29$ & $1.06\pm0.18$\\
+0.1--0.2 & 3,626 & $0.272\pm0.029$ & $0.86\pm0.09$ & $0.95\pm0.09$\\
+0.2--0.3 & 6,057 & $0.309\pm0.024$ & $0.94\pm0.07$ & $0.90\pm0.06$\\
+0.3--0.45 & 13,700 & $0.232\pm0.017$ & $0.73\pm0.06$ & $0.80\pm0.04$\\
+0.45--0.6 & 19,415 & $0.202\pm0.012$ & $0.64\pm0.04$ & $0.60\pm0.04$\\
+0.6--0.8 & 44,516 & $0.155\pm0.009$ & $0.47\pm0.03$ & $0.51\pm0.02$\\
+0.8--1 & 56,489 & $0.124\pm0.008$ & $0.38\pm0.02$ & $0.37\pm0.02$\\
+1--1.3 & 107,889 & $0.071\pm0.007$ & $0.21\pm0.02$ & $0.25\pm0.02$\\
+1.3--1.6 & 137,049 & $0.045\pm0.005$ & $0.13\pm0.01$ & $0.13\pm0.01$\\
+1.6--2 & 224,616 & $0.021\pm0.004$ & $0.06\pm0.01$ & $0.10\pm0.01$\\
+2--2.5 & 351,120 & $0.010\pm0.003$ & $0.02\pm0.01$ & $0.05\pm0.01$\\
+2.5--3 & 429,273 & $0.008\pm0.003$ & $0.02\pm0.01$ & $0.03\pm0.01$\\
+3--4 & 1,088,992 & $0.009\pm0.002$ & $0.02\pm0.01$ & $0.01\pm0.01$\\
+4--5 & 1,397,700 & $0.003\pm0.002$ & $0.001\pm0.005$ & $-0.007\pm0.004$\\
+5--6 & 1,703,874 & $0.005\pm0.001$ & $0.010\pm0.004$ & $-0.007\pm0.004$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.5\textwidth]{hip_m_spatial.pdf}
+\caption{Fraction of the per-abscissa floor shared by two core stars against their separation (DR4 calibration).}
+\label{fig:spatial}
+\end{figure}
+
+For two Hipparcos stars within about a degree (wide binaries, common-proper-motion pairs, cluster members) the errors
+are strongly correlated and largely cancel in their difference. Treating them as independent is wrong in both
+directions: it overstates the error of the difference and understates the error of the mean.
+
+\subsection{The Hipparcos proper motions: a test on data not used in the fit}
+\label{sec:pm}
+
+The calibration uses the Hipparcos position and parallax only, so the Hipparcos proper motion is an independent test.
+Compare it with the long-baseline motion,
+$\boldsymbol\delta=\boldsymbol\mu_{\rm Hip}-\boldsymbol\mu_{HG}$, with
+$\boldsymbol\mu_{HG}=[\mathbf x_{\Gaia}(t_{\rm ref})-\mathbf x_{\rm Hip}(t_\star)]/(t_{\rm ref}-t_\star)$, both
+frame-corrected. \Gaia's own proper motion does not enter, and the error of $\boldsymbol\mu_{HG}$ ($\sim0.02\masyr$)
+is negligible against that of $\boldsymbol\mu_{\rm Hip}$ ($\sim0.9\masyr$), so $\boldsymbol\delta$ is almost purely
+Hipparcos. Its covariance follows from the same two matrices,
+$\mathsf L(\kH^2\mathsf C_{\rm cat}+\sA^2\mathsf C_A)\mathsf L^{\!\top}$, with $\mathsf L$ the rows that form
+$\boldsymbol\delta$; with $\kH$ and $\sA$ from the position fit there is no free parameter.
+
+\begin{table}[t]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Error models for the Hipparcos proper motions, tested against the DR4 long-baseline motion.}
+\label{tab:pm}
+\begin{tabular}{lccccc}
+\toprule
+error model & scales fitted & $\Delta\ln\mathcal L$ vs per-bin & $\kH$ & $\sA$ [mas] & isotropic floor [\masyr]\\
+\midrule
+published covariance & 0 & $-5{,}372$ & 1 & -- & --\\
+one multiplier per $G$ bin & 6 & 0 & 1.07--2.07 & -- & --\\
+the same, plus an isotropic floor & 7 & $+368$ & 1.06--1.74 & -- & 0.29\\
+\textbf{$\kH$, $\sA$ from the position and parallax fit} & \textbf{0} & $\mathbf{+1{,}181}$ & 1.020 & 2.28 & --\\
+$\kH$, $\sA$ fitted to the proper motions & 2 & $+1{,}262$ & 1.005 & 2.49 & --\\
+the same, plus an isotropic floor & 3 & $+1{,}276$ & 1.004 & 2.40 & 0.13\\
+\bottomrule
+\end{tabular}
+\vspace{4pt}
+
+\begin{tabular}{lcccccccc}
+\toprule
+$G$ & $<5$ & 5--6 & 6--7 & 7--8 & 8--9 & 9--10 & 10--11 & $>11$\\
+\midrule
+published $1\sigma$ [\masyr] & 0.21 & 0.33 & 0.46 & 0.63 & 0.83 & 1.15 & 1.73 & 2.82\\
+calibrated $1\sigma$ [\masyr] & 0.52 & 0.59 & 0.68 & 0.81 & 0.98 & 1.27 & 1.83 & 2.91\\
+core width, predicted errors & 1.09 & 1.05 & 1.00 & 1.00 & 1.00 & 1.00 & 1.01 & 1.05\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The prediction, with nothing fitted to the proper motions, beats six fitted multipliers by $\Delta\ln\mathcal
+L=1{,}181$ (DR3: 1,133). Fitted to the proper motions themselves, $\sA$ comes out 9\% larger than from positions and
+parallaxes (2.49 against 2.28\mas). In proper
+motion the floor amounts to $\sim0.5\masyr$, which is why bright-star Hipparcos proper motions are about 2.5 times less
+precise than published (Table~\ref{tab:pm}). Relative to the DR4 long-baseline motion, the Hipparcos proper-motion
+system spins by $(-0.10,+0.20,+0.07)\masyr$, $|\boldsymbol\omega|=0.23\masyr$, matching the
+$(-0.072,+0.215,+0.077)\masyr$ of \citet{fabricius26} for Hipparcos minus DR4 proper motions and within the
+$\pm0.25\masyr$ per axis to which Hipparcos was linked to the ICRS \citep{kovalevsky97}. It is provided per star as a
+proper-motion frame term, fitted against frame-corrected positions so that the corrected Hipparcos proper motion and
+the corrected position refer to the same frame: the residual spin of the corrected proper-motion anomaly over the sky is
+$(-0.012,+0.010,+0.001)\pm0.003\masyr$, the same for both releases.
+
+\subsection{Calibration by magnitude and star-by-star results}
+
+\begin{table}[t]
+\centering\small
+\caption{Selected stars: position $\chi^2$ (2 degrees of freedom, with the catalogue's calibrated covariance) and
+  posterior core probability, with DR3 and with DR4.}
+\label{tab:named}
+\begin{tabular}{lrrrrr}
+\toprule
+star & HIP & $\chi^2$ DR3 & $p_{\rm core}$ DR3 & $\chi^2$ DR4 & $p_{\rm core}$ DR4\\
+\midrule
+Barnard's star & 87937 & 1.0 & 1.00 & 0.2 & 1.00\\
+$\tau$ Cet & 8102 & 1.2 & 0.99 & 0.2 & 0.99\\
+$\varepsilon$ Eri & 16537 & 19.1 & 0.03 & 11.5 & 0.43\\
+51 Eri & 21547 & 2.1 & 0.95 & 14.0 & 0.19\\
+$\beta$ Pic & 27321 & 0.5 & 0.94 & 285 & 0.00\\
+HIP 99770 & 99770 & 3.5 & 0.88 & 723 & 0.00\\
+HD 33632 A & 24205 & 8.8 & 0.00 & 21.9 & 0.00\\
+14 Her & 79248 & 570 & 0.00 & 54.9 & 0.00\\
+$\varepsilon$ Ind A & 108870 & 196 & 0.00 & 5,960 & 0.00\\
+GJ 15 A & 1475 & 1,806 & 0.00 & 2,185 & 0.00\\
+GJ 229 & 29295 & 10,780 & 0.00 & 11,425 & 0.00\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The core-weighted whitened width is 0.98--1.04 in every magnitude bin for DR4 (Fig.~\ref{fig:gaiak}). Star by star,
+Table~\ref{tab:named} shows well-studied systems. Barnard's star, whose perspective term is 435\mas, is consistent with
+no companion. Stars hosting imaged planets with periods of decades, $\beta$ Pic and HIP 99770, were consistent with
+the core against DR3 ($\chi^2=0.5$ and 3.5) and are strongly discrepant against DR4: DR4's precision now resolves their
+reflex motion over the baseline. 51 Eri moves from 2.1 to 14.0. Conversely, for $\varepsilon$ Eri the DR4 data favour
+the core more than the DR3 data did ($\chi^2$ 11.5 against 19.1). For $\varepsilon$ Ind A the discrepancy grows from
+$\chi^2=196$ to 5,960. The posterior core probability combines the position datum with the prior weight of the star's
+marker class. It is a diagnostic of the calibration mixture, not a detection statistic; it should not be used to
+select ``single'' or ``binary'' stars.
+
+%======================================================================
+\section{Two releases: DR3 against DR4}
+\label{sec:releases}
+
+The same code, with the same marker definition applied to each release's own RUWE, was run on DR3 and DR4. Hipparcos is identical in the two runs, which gives three
+tests and the main measure of what DR4 gains (Table~\ref{tab:releases}, Fig.~\ref{fig:releases}).
+
+\begin{table}[t]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{DR3 against DR4 for the 96,063 calibration stars in both samples. Columns 3--7: median calibrated $1\sigma$ of
+  the 1991 position difference per coordinate and its proper-motion equivalent. Last column: robust width of the
+  difference of the two releases' residuals in units of the nested prediction (no Hipparcos error enters).}
+\label{tab:releases}
+\begin{tabular}{lrcccccc}
+\toprule
+$Hp$ & $N$ & Hipparcos part [mas] & total, DR3 [mas] & total, DR4 [mas] & DR3 [\uasyr] & DR4 [\uasyr] & width of DR3$-$DR4\\
+\midrule
+0--6 & 3,121 & 0.44 & 3.61 & 0.80 & 146 & 31 & 0.89\\
+6--7 & 6,742 & 0.53 & 1.42 & 0.64 & 57 & 25 & 1.00\\
+7--8 & 17,771 & 0.62 & 1.19 & 0.75 & 48 & 29 & 0.96\\
+8--9 & 34,478 & 0.75 & 1.20 & 0.88 & 48 & 34 & 0.95\\
+9--10 & 24,077 & 0.94 & 1.25 & 1.06 & 51 & 40 & 0.92\\
+10--14 & 9,873 & 1.41 & 1.73 & 1.56 & 70 & 59 & 0.87\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering\includegraphics[width=\textwidth]{releases.pdf}
+\caption{Left: median $1\sigma$ of the 1991 position difference with DR3 and with DR4, and the Hipparcos part common to
+both; the right axis gives the proper-motion equivalent. Right: robust width of the DR3$-$DR4 difference at 1991 in
+units of the nested prediction (DR4 contains DR3's data) and, for comparison, of independent errors.}
+\label{fig:releases}
+\end{figure}
+
+\paragraph{Precision.} With DR4 the 1991 constraint is 4.5 times more precise than with DR3 for $Hp<6$, 2.2 times at
+$Hp=6$--7 and 1.6 times at $Hp=7$--8. Fainter than $Hp\approx6$ it is dominated by Hipparcos: the Hipparcos part
+is 82--85\% of the DR4 total at $Hp=6$--9 and 90\% at $Hp>10$, against 55\% at $Hp<6$. In a fit to DR4 epoch astrometry the \Gaia{} part is carried by the
+\Gaia{} data themselves, and the Hipparcos part is what the Hipparcos rows contribute.
+
+\paragraph{A test without Hipparcos.} The difference of the two residuals, (Hip$-$DR3)$-$(Hip$-$DR4), is DR4 minus DR3
+propagated to 1991, with frame terms removed. If DR4 contains DR3's data and both solutions are efficient, its variance
+is $\kG^{2}\mathsf C_{G}|_{\rm DR3}-\kG^{2}\mathsf C_{G}|_{\rm DR4}$. The normalised width in those units is 0.89--1.00
+for $Hp<9$ and 0.87--0.92 fainter; with independent errors it would be 0.76--0.95. The two \Gaia{} error scales, fitted
+in two separate calibrations, are consistent with each other to within $\sim$15\% with no Hipparcos error involved,
+which supports the larger DR4 multipliers at faint magnitudes. A width below one cannot come from the two solutions
+being less than nested, which would raise it; the 0.87--0.92 at $Hp>9$ is the direction in which still larger DR4
+multipliers (or smaller DR3 ones) at faint magnitudes would move it.
+
+\paragraph{Stability.} The Hipparcos parameters agree to 1.0\% ($\kH$) and 3\% ($\sA$) between releases. The core
+probabilities of the two editions have rank correlation 0.87; 3.6\% of the stars change it by more than 0.5. Beyond the
+3$\sigma$ radius are 24.2\% of the stars with DR3 and 21.9\% with DR4; 19.2\% are beyond it in both, 5.0\% only with DR3
+and 2.7\% only with DR4. The frame terms of the two editions differ by a nearly rigid rotation of 1.0--1.8\mas{}
+(40--70\uasyr{} over the baseline), the relative orientation of the two \Gaia{} bright frames propagated to 1991.
+
+%======================================================================
+\section{Validation and comparison with the HGCA}
+\label{sec:validation}
+
+\subsection{Tycho-2 as a same-epoch arbiter}
+Hipparcos and Tycho-2 observed at the same time with different detectors and reductions, so a disagreement between them
+cannot be orbital motion. Where Hipparcos and back-propagated DR4 disagree by 15--1500\mas{}, regressing
+(Tycho$-$Hip) on (DR4$-$Hip) gives slopes between $-0.001$ and $+0.001$ ($\pm0.001$--0.002) for 13,213 single-solution stars: Tycho-2 sides
+with Hipparcos, and the discrepancies are real motion of the star. Nearly the same holds for the Hipparcos stochastic
+(slopes $\le0.02$ in size) and acceleration solutions ($-0.02$ at 15--200\mas), but not for the component solutions of double stars, where the slope is $-0.55$ at 15--50\mas{}
+(Sect.~\ref{sec:blend}).
+
+\subsection{\Gaia{} orbit solutions}
+For 2,288 five-parameter Hipparcos stars with a DR3 astrometric orbit, back-propagating the published barycentre instead
+of the five-parameter solution reduces the median Hipparcos$-$\Gaia{} discrepancy from 15.0 to 2.6\mas{} and the
+fraction beyond 3$\sigma$ from 47\% to 13\%; by period, from 8.8 to 2.0\mas{} below 400\,d and from 92.8 to 10.1\mas{}
+above 1200\,d. What remains is expected from outer companions and from the orbital displacement at the Hipparcos epoch.
+
+\subsection{Comparison with HGCA vEDR3}
+Both catalogues are reduced to the same quantity, the long-baseline motion minus \Gaia's own proper motion; ours is the
+calibrated position difference divided by the baseline (Table~\ref{tab:hgca}, Fig.~\ref{fig:hgca}).
+
+\begin{table}[t]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{This catalogue against HGCA vEDR3: median $1\sigma$ of $\boldsymbol\mu_{HG}-\boldsymbol\mu_G$ for all stars
+  in common, and the fraction beyond the 3$\sigma$ radius. The DR4 and HGCA uncertainties refer to different \Gaia{}
+  releases.}
+\label{tab:hgca}
+\begin{tabular}{lrcccccrcc}
+\toprule
+& \multicolumn{4}{c}{DR3 edition} & & \multicolumn{4}{c}{DR4 edition}\\
+\cmidrule(lr){2-5}\cmidrule(lr){7-10}
+$G$ & $N$ & ours [\uasyr] & HGCA [\uasyr] & $>3\sigma$ ours / HGCA & & $N$ & ours [\uasyr] & ratio to HGCA & $>3\sigma$\\
+\midrule
+$<5$ & 2,010 & 227 & 188 & 26.8 / 30.1\% & & 1,938 & 40 & 0.24 & 34.1\%\\
+5--6 & 4,388 & 91 & 76 & 27.6 / 31.1\% & & 4,271 & 26 & 0.39 & 32.5\%\\
+6--7 & 12,986 & 53 & 41 & 29.0 / 33.8\% & & 12,712 & 27 & 0.70 & 28.4\%\\
+7--8 & 28,818 & 49 & 43 & 30.1 / 32.5\% & & 28,397 & 31 & 0.77 & 27.4\%\\
+8--9 & 39,373 & 50 & 44 & 28.4 / 30.3\% & & 39,593 & 36 & 0.85 & 25.6\%\\
+9--10 & 20,088 & 56 & 49 & 26.6 / 28.7\% & & 20,421 & 45 & 0.94 & 24.3\%\\
+10--14 & 7,675 & 80 & 73 & 22.8 / 22.9\% & & 7,932 & 68 & 0.95 & 22.1\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Size.} The DR3 edition's uncertainties are 1.12--1.31 times the HGCA's, larger both in the \Gaia{} part
+(multipliers 1.55--1.85 against 1.37) and in the Hipparcos part (the floor). The DR4 edition's are 4.2 times smaller
+than the HGCA's at $G<5$, 2.6 times at $G=5$--6, 1.3--1.4 times at $G=6$--8, and approach them for faint stars, where
+both are limited by Hipparcos.
+
+\paragraph{Calibration.} Neither catalogue can be tested on all stars, because a quarter or more are perturbed. We use
+quiet, distant stars of the calibration sample: marker $z$ of the edition's release below 1, constant DR3 radial
+velocity (\texttt{rv\_chisq\_pvalue}$\,>10^{-3}$), and parallax below 2.5\mas{} (a companion's signal scales with
+parallax), selected on nothing that either catalogue used for its errors. For the DR3 edition (11,996 stars) the robust
+width of the normalised residual is 1.11, against 1.20 for the HGCA on the same stars; for the DR4 edition (11,763
+stars) it is 1.08, against 1.11 for the HGCA (Fig.~\ref{fig:hgca}, right). The median $\chi^2$ over its expectation is
+1.16 against 1.35, and 1.11 against 1.21. None is 1.00, because 12\% of the DR3-quiet and 7--8\% of the DR4-quiet stars
+lie beyond 3$\sigma$ in either catalogue: the samples are cleaner, not clean (the DR4 marker selects the cleaner one), and
+the absolute widths are upper limits. That the DR4 edition, with uncertainties up to four times smaller, is calibrated as
+well as the DR3 edition and better than the HGCA on the same stars is the result that matters.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\textwidth]{hgca.pdf}
+\caption{This catalogue (DR3 and DR4 editions) against HGCA vEDR3. Left: median $1\sigma$ of the proper-motion anomaly.
+Right: robust width of the normalised residual for quiet, distant stars.}
+\label{fig:hgca}
+\end{figure}
+
+%======================================================================
+\section{Tycho-2}
+\label{sec:tycho}
+
+\subsection{Tycho-2 and why it is calibrated separately}
+Hipparcos carried a second instrument, the star mapper, whose photon counts in two bands ($B_T$, $V_T$) were reduced
+separately as the Tycho experiment. Tycho-2 \citep{hog00} is a re-reduction of those data with 2,539,913 stars, 99\%
+complete to $V\approx11.0$, and gives each star's observed position from the satellite data alone, referred to a
+published epoch per coordinate near 1991.7. That position is a combination of transits spread over the whole mission
+(Sect.~\ref{sec:scandesign}). The star mapper used single slits rather than the 1.2\arcsec{} grid, Tycho-2 is a magnitude-limited survey
+rather than a preselected list, and for stars without a Hipparcos solution parallax was not solved. Its errors and
+systematics are those of a different detector and reduction, so it has its own error model. Only the observed positions
+are used, never the Tycho-2 catalogue proper motions, which depend on century-old plates: tested the same way, their
+errors are low by a uniform factor of 1.24, with declination-zone offsets of up to 0.6--0.8\masyr.
+
+\subsection{Error model}
+The residual $\mathbf r$ (Tycho-2 minus back-propagated \Gaia, minus the frame term, minus the \Gaia{} parallax times the
+leak vector of Sect.~\ref{sec:leak}) follows
+\begin{equation}
+\mathbf r\sim\sum_j w_{c,j}\,\mathcal N\big(0,\ \tilde g^2 n^2\,\mathsf C_{\rm rot}+a^2\mathsf I+\kG^2\mathsf C_G+\varpi^2\mathsf Q+s_j^2\varpi^2\mathsf I\big),
+\end{equation}
+with:
+\begin{itemize}\itemsep0pt
+\item $\mathsf C_{\rm rot}$, the published error ellipse \emph{rotated by 90\arcdeg}: $\alpha^*$ and $\delta$ errors
+  swapped and the correlation negated. Without \Gaia{}, against Hipparcos propagated to the Tycho-2 epochs (101,060
+  stars), the robust widths are 1.185/0.945 ($\alpha^*/\delta$) with the published ellipse and 1.089/1.043 rotated, and
+  the rotation gains $\Delta\ln\mathcal L=11{,}209$; against \Gaia{} for 2.3 million Tycho-only stars, 1.17/0.96 become
+  1.07/1.07 (DR3). The scan geometry confirms the rotation independently (Sect.~\ref{sec:scandesign});
+\item $\tilde g$, a smooth scale in $V_T$ (knots at 6, 7, 8, 9, 10, 10.5, 11, 11.5, 12, 13) with a colour slope, a factor for
+  the Tycho-2 double-star treatment flags (1.40 for DR4), and an ecliptic-latitude term, followed by a soft saturation
+  of large scaled errors and, for $G\gtrsim11$, a colour factor $\exp[c(G)(G_{\rm BP}-G_{\rm RP}-0.9)]$; the saturation
+  ($\Delta\ln\mathcal L=+943$ held out) caps the published errors that are too large, and the colour term adds $+317$ (both tested with DR3);
+\item $n$, the bright-neighbour factor (Sect.~\ref{sec:blend});
+\item $a$, a magnitude-independent additive error (0.44\mas{} for DR4, 0.66\mas{} for DR3);
+\item $\mathsf Q$, the uncertainty of the leak vector (Sect.~\ref{sec:leak});
+\item the same parallax-scaled companion components as for Hipparcos and a 1000\mas{} junk component, with weights
+  per class of \Gaia{} RUWE ($<1.2$, 1.2--1.4, 1.4--2, 2--4, 4--10, $>10$, none). Without the mixture the held-out
+  likelihood drops by 6,506 and the companions inflate every scale.
+\end{itemize}
+The model is fitted to 2,428,220 entries for DR4 (DR3: 2,462,261). The core-weighted whitened width is 0.999--1.007 in
+every $V_T$ bin (Fig.~\ref{fig:tycho}).
+
+\begin{table}[t]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Tycho-2 observed positions of Tycho-only stars against back-propagated \Gaia{} DR4 (DR3 scatter for
+  comparison): median published and calibrated errors per coordinate, robust scatter of the residual, and the
+  calibrated error expressed as a proper motion over the baseline.}
+\label{tab:tycho}
+\begin{tabular}{lrcccccc}
+\toprule
+$V_T$ & $N$ & published [mas] & calibrated [mas] & scatter, DR4 [mas] & scatter, DR3 [mas] & as a proper motion [\masyr]\\
+\midrule
+$<8$ & 3,528 & 5.4 & 6.8 & 9.0 & 9.3 & 0.26\\
+8--9 & 36,548 & 8.4 & 9.3 & 11.1 & 11.6 & 0.36\\
+9--10 & 179,284 & 16.5 & 16.0 & 17.3 & 17.7 & 0.62\\
+10--10.5 & 202,076 & 27.7 & 26.0 & 26.9 & 27.2 & 1.01\\
+10.5--11 & 324,829 & 41.1 & 40.1 & 39.9 & 40.1 & 1.55\\
+11--11.5 & 511,477 & 60.1 & 64.2 & 61.5 & 61.7 & 2.49\\
+11.5--12 & 611,505 & 81.9 & 98.2 & 90.7 & 91.0 & 3.80\\
+$>12$ & 543,663 & 104.5 & 137.2 & 122.8 & 123.1 & 5.31\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering\includegraphics[width=\textwidth]{tycho.pdf}
+\caption{Tycho-2 against back-propagated \Gaia. Left: robust scatter of the Tycho-only residuals against DR3 and DR4,
+with the median published and calibrated errors. Right: core-weighted whitened width of the calibrated residuals.}
+\label{fig:tycho}
+\end{figure}
+
+The Tycho-2 baseline is dominated by Tycho-2 itself at every magnitude (Table~\ref{tab:tycho}), so DR4 reduces the
+scatter only by 0.3--4\%; it beats the Tycho-2 catalogue proper motions down to $V_T\approx10.5$--11 and is free of their
+systematics at all magnitudes. Against Hipparcos on the 101,000-star overlap, with no \Gaia{} involved, the scatter is
+4\mas{} ($V_T<6$) to 28\mas{} ($V_T=10$--11), and the systematic offsets are $\le0.25\mas$ for $V_T<11$.
+
+\subsection{Neglected parallax}
+\label{sec:leak}
+Because parallax was not solved for Tycho-only stars, their observed positions are displaced by the parallax times a
+leak vector $\mathbf b$ that depends on how the star was scanned. From a five-parameter solution of the same
+observations with normal matrix $\mathsf N$, a position-only fit is biased by
+$\mathbf b=\mathsf N_{xx}^{-1}\mathsf N_{x\varpi}$. Each star's own geometry comes from its Tycho-1 solution
+\citep{esa97} where one exists (1,020,286 Tycho-2 entries); the others take the mean $\mathbf b$ of the 16 nearest
+Tycho-1 solutions within 1\arcdeg. Regressing the residuals on $\varpi\mathbf b$ for stars with $\varpi>10\mas$ gives
+slopes of $0.83\pm0.04$ (own geometry) and $0.91\pm0.04$ (neighbours) for DR4, and $0.79$, $0.85$ for DR3; Hipparcos stars,
+whose parallax was applied in Tycho-2, show none. The catalogue's leak vector is the fitted slope times $\mathbf b$; a
+two-term estimator with an additional offset gives no better held-out fit. The scatter of own minus neighbours'
+geometry gives the uncertainty $\mathsf Q$ of the leak vector per unit parallax$^2$, and $\varpi^2\mathsf Q$ is included in
+the calibrated covariances. The leak is typically 0.1--0.3\mas{} per mas of parallax. The slopes below unity are the
+attenuation expected of a noisy per-star regressor: the leak vector of the scan design (Sect.~\ref{sec:scandesign}),
+a smooth predictor, needs no slope.
+
+\subsection{The scan design: what the observed position measures}
+\label{sec:scandesign}
+
+\paragraph{The datum.} The Tycho-2 observed position is the position-only least-squares combination of the star-mapper
+transits of the whole mission (1989.85--1993.21), typically 25--45 orbits' worth, with equal weight per transit. Before
+the combination, the reduction moved each transit to the published epochs \col{epoch_ra}, \col{epoch_dec} with an
+a-priori proper motion, and for stars with a Hipparcos solution it removed the Hipparcos-1997 parallax; for Tycho-only
+stars no parallax was removed. Let transit $k$ have epoch $t_k$, scan direction $\psi_k$ and weight $w_k$ (the number
+of field transits in that orbit), with along- and across-scan unit vectors $\mathbf u_k=(\cos\psi_k,\sin\psi_k)$ and
+$\mathbf v_k=(-\sin\psi_k,\cos\psi_k)$ in $(\alpha^*,\delta)$. With
+\begin{equation}
+\mathsf M_k=w_k\big(\mathbf u_k\mathbf u_k^{\!\top}+r\,\mathbf v_k\mathbf v_k^{\!\top}\big),\qquad
+\mathsf N=\sum_k\mathsf M_k,\qquad \mathsf W_k=\mathsf N^{-1}\mathsf M_k,\qquad \sum_k\mathsf W_k=\mathsf I,
+\label{eq:tychoW}
+\end{equation}
+where $r=0.20$ is the across-scan information of a transit relative to along scan (the inclined slits of the star mapper
+add an across-scan coordinate), the observed position is
+\begin{equation}
+\mathbf x_T=\sum_k\mathsf W_k\big[\mathbf x(t_k)-\varpi_{\rm rem}\,\mathbf P_k-(t_k\mathsf I-\mathsf T)\,\boldsymbol\mu_{\rm ap}\big]
+=\sum_k\mathsf W_k\,\mathbf x(t_k)-\varpi_{\rm rem}\,\mathbf b+(\mathsf T-\mathsf E)\,\boldsymbol\mu_{\rm ap},
+\label{eq:tychoxT}
+\end{equation}
+with $\mathbf x(t)$ the photocentre path (motion, parallax displacement, orbit, perspective), $\mathbf P_k$ the parallax
+displacement per unit parallax at $t_k$, $\mathsf T=\mathrm{diag}(t_{{\rm pub},\alpha},t_{{\rm pub},\delta})$ the published
+epochs, $\mathsf E=\sum_k\mathsf W_k t_k$ the $2\times2$ epoch matrix, $\mathbf b=\sum_k\mathsf W_k\mathbf P_k$ the leak
+vector, $\varpi_{\rm rem}$ the removed (Hipparcos-1997) parallax, zero for Tycho-only stars, and $\boldsymbol\mu_{\rm ap}$
+the a-priori motion (the Hipparcos-1997 proper motion for Hipparcos stars, the Tycho-2 catalogue proper motion
+otherwise). The transits come from the star's own Hipparcos scan records where the Tycho-2 entry carries a Hipparcos
+number, and otherwise from a scan law reconstructed from the records: 2,293 orbits, each with the mean pole of the
+scan circle and its motion during the orbit, fitted to 13.7 million scan records, with a star in the field while it lies
+within 0.45\arcdeg{} of the scan circle.
+
+\paragraph{The likelihood.} Write the model's path as the \Gaia{} linear path plus $\boldsymbol\Delta(t)$, which contains
+the model's parallax displacement $\varpi\mathbf P(t)$, the orbit, and the model-minus-\Gaia{} position and proper motion
+(including the orbit's effect on the \Gaia{} solution). Since the catalogue's $\mathbf d$ is Tycho-2 minus the \Gaia{}
+linear path at $\mathsf T$ (zero radial velocity, no parallax),
+\begin{equation}
+\mathbf d-\mathbf d_{\rm frame}+\mathbf d_{\rm persp}\sim\mathcal N\Big(\sum_k\mathsf W_k\,\boldsymbol\Delta(t_k)
++(\mathsf E-\mathsf T)(\boldsymbol\mu_{\Gaia}-\boldsymbol\mu_{\rm ap})-\varpi_{\rm rem}\,\mathbf b,\
+\boldsymbol\Sigma_T-\varpi_{\Gaia}^2\mathsf Q+\varpi^2\mathsf Q_b\Big),
+\label{eq:tycholike}
+\end{equation}
+with $\boldsymbol\Sigma_T$ the calibrated covariance plus the frame variance. The parallax enters through
+$\mathbf P_k$, so for a Hipparcos star the leak term is $(\varpi-\varpi_{\rm rem})\mathbf b$ and for a Tycho-only star
+$\varpi\mathbf b$; the catalogue's leak vector is not subtracted as well. $\mathsf Q_b$ is the uncertainty of the design's
+$\mathbf b$ (below), replacing the term $\varpi_{\Gaia}^2\mathsf Q$ of the calibrated covariance. The term
+$(\mathsf E-\mathsf T)(\boldsymbol\mu_{\Gaia}-\boldsymbol\mu_{\rm ap})$ is $\sim$1\mas{} rms.
+
+\paragraph{The published epochs are not the mean epochs.} The diagonal of $\mathsf E$ lies a median 0.32\,yr ($\alpha^*$)
+and 0.26\,yr ($\delta$) before the published epochs, with a scatter of 0.12\,yr (Fig.~\ref{fig:scandesign}, left); the
+published epochs (medians 1991.69 and 1991.65) are also half as dispersed as the design's (rms 0.10/0.15\,yr against
+0.18/0.22\,yr). The weighted rms spread of the transit epochs about $\mathsf E$ is 0.82\,yr (1--99\%: 0.52--1.05\,yr).
+Transit weights can be chosen to reproduce the published epochs (held-out MAD 0.07\,yr on 42,000 Hipparcos stars), but
+such weights fail both tests below: they give a parallax-leak slope of $-0.15\pm0.03$ ($\Delta\chi^2=+1{,}460$ at slope 1)
+and fit the orbits worse by $\Delta\chi^2=170$--190. The observed position is a full-mission average, and the published
+epoch is the epoch to which it was reduced. The reduction used a motion close to the true one: regressing the residuals of
+high-proper-motion stars on $(\mathsf E-\mathsf T)\boldsymbol\mu_{\Gaia}$ gives a slope of $0.06\pm0.003$ (47,607
+Tycho-only stars with $|\boldsymbol\mu|>80\masyr$) and $0.003\pm0.001$ (Hipparcos stars), where 1 would mean that no motion
+was removed. For Hipparcos stars a parallax was removed: for 109,462 Tycho-2 entries of Hipparcos stars with own scan
+records and no double-star flag (211,723 coordinate values), regressing the residuals on $\varpi_{\Gaia}\mathbf b$
+gives $-0.004\pm0.011$, where 1 would mean that none was removed; regressed on $(\varpi_{\Gaia}-\varpi_{\rm rem})\mathbf b$
+they give $0.78\pm0.11$, where 1 identifies the removed parallax with the Hipparcos-1997 value, a modest-significance
+identification since that regressor is small (0.3\mas{} rms).
+
+\paragraph{Validation.}
+\begin{itemize}\itemsep1pt
+\item \textbf{Parallax leak.} For 26,296 Tycho-only stars with $\varpi_{\Gaia}>10\mas$ and no double-star flag, regressing
+  the residuals on $\varpi_{\Gaia}\mathbf b$ with the design's $\mathbf b$ gives a slope of $1.04\pm0.05$
+  ($\Delta\chi^2=-368$); with the Tycho-1 geometry of Sect.~\ref{sec:leak} the slope is $0.87\pm0.04$ on the same stars
+  ($\Delta\chi^2=-479$). The design's $\mathbf b$ is a smooth predictor and is not attenuated; the Tycho-1 geometry is
+  measured star by star, is attenuated, and explains more of the variance per star (jointly: $0.29\times$ design $+
+  0.70\times$ Tycho-1, $\Delta\chi^2=-631$ against $-617$ for Tycho-1 alone).
+\item \textbf{Orbits.} For 8,250 Tycho-2 stars with a \Gaia{} DR4 astrometric orbit of period 4.1--16.4\,yr and a clean
+  Tycho-2 datum (1,657 with own Hipparcos records), the residual corrected to the orbit's barycentre is compared with the
+  predicted orbital offset. Relative to no orbit, $\Delta\chi^2$ is $-537$ for the orbit evaluated at the published epochs,
+  $-1{,}122$ through the design, and $-1{,}203$ for the design with its leak vector and the motion term of
+  Eq.~(\ref{eq:tycholike}) (8,086 stars after a 6$\sigma$ clip). The fitted amplitude of the prediction (1 if fully
+  recovered) is $0.56\pm0.02$ evaluated at the published epochs and $0.68\pm0.02$ through the design; by period, 0.60
+  against $0.91\pm0.04$ at 4--6\,yr, 0.66 against 0.78 at 6--8\,yr, 0.56 against 0.67 at 8--11\,yr and 0.40 against 0.44 at
+  11--17\,yr, where orbits longer than the DR4 baseline are poorly constrained by \Gaia{} (Fig.~\ref{fig:scandesign}, right).
+  Evaluating the orbit at the published epochs misplaces it by a median 32\% of the photocentre semi-major axis.
+\item \textbf{Tycho-1 normal matrices.} Against 6,000 five-parameter Tycho-1 solutions of Tycho-only stars, the design's
+  leak vector correlates at 0.73/0.64 with slopes 1.09/1.01, the epoch-matrix diagonals correlate at 0.66/0.76, the axis
+  ratio of the position block (median 0.824) is matched at $r=0.20$, and the orientation agrees to 8\arcdeg.
+\item \textbf{Error ellipse.} For 8,000 Hipparcos stars with elongated ellipses, the median difference in orientation
+  between $\mathsf N^{-1}$ and the published Tycho-2 ellipse is 57.5\arcdeg{} as published and 32.5\arcdeg{} after a
+  rotation by 90\arcdeg{} (45\arcdeg{} for no relation): the published ellipse has the shape of $\mathsf N$ rather than of
+  $\mathsf N^{-1}$, confirming the rotation of Sect.~\ref{sec:tycho} from the geometry alone.
+\item \textbf{Scan law against own records.} For 2,500--3,000 Hipparcos stars the scan law reproduces the epoch matrix
+  to 0.06\,yr rms (signal 0.18--0.21\,yr), the leak vector to 0.051/0.029 (signal 0.15/0.09), and a smeared 6-yr orbit to
+  0.047/0.036 per unit amplitude; it recovers 99\% of the recorded orbits, and 16\% of its predicted passes have no main-grid
+  record (orbits in which the star mapper, but not the main grid, observed the star).
+\end{itemize}
+
+\paragraph{Uncertainty of the design.} For scan-law entries, $\mathsf E$ is uncertain by 0.06\,yr rms per diagonal
+element (0.03\,yr off-diagonal), the leak vector by $\mathsf Q_b=\big(\begin{smallmatrix}2.5&0.06\\0.06&0.83\end{smallmatrix}\big)
+\times10^{-3}$ per unit parallax$^2$, and the smeared prediction of a 6-yr orbit by 4--5\% of its photocentre amplitude
+(scaling as amplitude $\times\,2\pi/P\times0.06$\,yr). For entries with own records, varying $r$ over 0.1--0.3 moves
+$\mathsf E$ by 0.02--0.03\,yr, $\mathbf b$ by 0.02 and a 6-yr orbit's prediction by 1--2.5\% of its amplitude.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\textwidth]{tycho_scan_design.pdf}
+\caption{The Tycho-2 scan design. Left: mean epoch of the design (diagonal of $\mathsf E$) minus the published epoch, for
+all Tycho-2 entries. Right: fitted amplitude of the predicted orbital offset (1 = fully recovered) for 8,250 \Gaia{} DR4
+astrometric orbits, by period, with the orbit evaluated at the published epochs and through the scan design.}
+\label{fig:scandesign}
+\end{figure}
+
+\subsection{Close pairs and bright neighbours}
+\label{sec:blend}
+The response of the main grid to an unresolved pair does not apply to the star mapper's slits. Measured from Hipparcos
+double-star solutions that give the primary's position, the Tycho-2 position lies at the linear photocentre of the pair
+below $\sim$0.3\arcsec{} and slides to the primary by $\sim$1.5\arcsec, faster for unequal pairs (Fig.~\ref{fig:blend},
+left). This makes the reference points of the Hipparcos component solutions inconsistent with Tycho-2, and is why the
+catalogue recommends the Tycho-2 row for every non-standard Hipparcos solution (Sect.~\ref{sec:use}). A neighbouring
+Tycho-2 star inflates the errors, mostly as extra scatter rather than a coherent shift (Fig.~\ref{fig:blend}, right): a
+neighbour more than 1.5\,mag brighter matters out to 60--90\arcsec, fainter neighbours are harmless beyond
+$\sim$12\arcsec. The catalogue includes this inflation per star.
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.85\textwidth]{hip_tycho_blend_neighbour.pdf}
+\caption{Left: Tycho-2 position of a close pair as a fraction of the linear-photocentre offset from the primary, by
+Tycho-2 double-star flag. Right: error inflation against distance to, and relative brightness of, the nearest Tycho-2
+star.}
+\label{fig:blend}
+\end{figure}
+
+\subsection{Frame and correlated errors}
+The frame term derived from Hipparcos is applied to Tycho-2, evaluated with each star's $G$ and colour. After it, the
+Tycho-2 residuals show a rigid rotation of $(-0.13,+0.05,-0.13)\mas$ for DR4 and $(-0.14,+0.02,-0.15)\mas$ for DR3: a
+release-independent difference between Tycho-2 and Hipparcos, not unmodelled \Gaia{} rotation. The Tycho-2 errors of
+neighbouring stars are correlated, with covariance $6.1\pm0.9\mas^2\times\exp(-\theta/0.89\arcdeg)$ per coordinate
+(DR3: $5.4\mas^2$, 0.83\arcdeg), present also in Tycho-2 minus Hipparcos without \Gaia; it is given in the model file
+but not in the likelihood.
+
+%======================================================================
+\section{Using the catalogue}
+\label{sec:use}
+
+\subsection{Files and conventions}
+Each release has its own folder, \texttt{catalogues/<release>/v0.4/}, containing \texttt{hipparcos.parquet} (117,955
+rows), \texttt{tycho2.parquet} (2,539,913 rows), \texttt{candidates.parquet} (every \Gaia{} source within the search
+radius of each Hipparcos entry; \col{adopted} marks the counterpart), \texttt{model.json} (all fitted parameters with
+covariances), \texttt{rotation\_vectors.csv}, a \texttt{README.md} defining every column, and a manifest with checksums.
+The Tycho-2 scan design (Sect.~\ref{sec:scandesign}) does not depend on the \Gaia{} release and has its own folder,
+\texttt{catalogues/}\allowbreak\texttt{tycho2\_scan\_design/v1/} (Sect.~\ref{sec:usedesign}).
+
+\begin{itemize}\itemsep1pt
+\item Units are mas, \masyr, km\,s$^{-1}$; $\Delta\alpha^*$ includes $\cos\delta$. Differences are always Hipparcos (or
+  Tycho-2) minus \Gaia.
+\item Hipparcos parameters (\col{ra_hip} \dots{} \col{pmdec_hip}, \col{hip_cov_*}) refer to J1991.25; the position datum
+  (\col{d_ra}, \col{d_dec}, \col{hip_c_*}) to $t_\star$ (\col{t_star}, years from J1991.25). Tycho-2 positions refer to
+  \col{epoch_ra}, \col{epoch_dec}. The DR4 reference epoch is J2017.5.
+\item Frame: \emph{subtract} \col{frame_dra}, \col{frame_ddec} from \col{d_ra}, \col{d_dec}; \col{ra_gaiaframe},
+  \col{dec_gaiaframe} are the Hipparcos position with the frame term removed. \col{frame_dpmra}, \col{frame_dpmdec} are
+  subtracted from the Hipparcos proper motion.
+\item Perspective: \col{d_ra}, \col{d_dec} and all proper-motion-unit columns are formed with zero radial velocity.
+  \emph{Add} \col{persp_dra}, \col{persp_ddec} for the radial velocity in \col{rv_used}, or
+  $v_r\times$\col{rv_sens_ra}, \col{rv_sens_dec} for your own.
+\item \Gaia{} error factor per star: \col{gaia_k} = \col{gaia_k_mag} $\times$ \col{gaia_k_nss}; \col{gaia_c_*} is the
+  \emph{formal} propagated \Gaia{} covariance; \col{tot_c_*} is the calibrated total covariance of the difference with
+  the full \col{gaia_k} (excluding the radial-velocity term and the frame variance).
+\item Diagnostics: \col{chi2_pos}, \col{chi2_pm}, \col{p_core}; \col{marker_class}, \col{nss_origin},
+  \col{mixture_class}. \col{chi2_pos} is the position difference in \col{tot_c_*} plus the radial-velocity term, without
+  the frame variance; \col{chi2_dpm_g_hg} is the same difference in \col{tot_c_*} plus \col{frame_var_*}, without the
+  radial-velocity term. A position-space likelihood should include both terms (Recipe A).
+\end{itemize}
+
+\paragraph{Which early-epoch measurement.} Column \col{early_epoch_use} recommends, for each Hipparcos entry, one of
+\texttt{hipparcos} (plain five-parameter solutions with consistent records and a \Gaia{} counterpart: 101,546 entries
+for DR4), \texttt{tycho2} (every other solution type, i.e.\ component, acceleration, orbital, variability-induced and
+stochastic solutions, or inconsistent records: 15,802; use the Tycho-2 row \col{tyc_recommended}) or \texttt{none} (607;
+DR3: 2,449). Hipparcos and Tycho-2 rows of the same star should never be combined, since their errors share the attitude.
+
+\subsection{Recipe A: with a \Gaia{} catalogue solution}
+When \Gaia{} enters the model as its five-parameter catalogue solution, use the position difference
+\begin{equation}
+\mathbf r=\begin{pmatrix}\col{d_ra}-\col{frame_dra}+\col{persp_dra}\\ \col{d_dec}-\col{frame_ddec}+\col{persp_ddec}\end{pmatrix},
+\qquad
+\mathsf C_r=\begin{pmatrix}\col{tot_c_aa}&\col{tot_c_ad}\\ \col{tot_c_ad}&\col{tot_c_dd}\end{pmatrix}+\sigma_v^2\mathbf g\mathbf g^{\!\top}+\mathsf C_{\rm frame},
+\end{equation}
+with $\mathbf g=(\col{rv_sens_ra},\col{rv_sens_dec})$, $\sigma_v=\col{rv_sigma_used}$ and $\mathsf C_{\rm frame}$
+from \col{frame_var_*} (median $\sim0.05\mas$, usually negligible). Without $\mathsf C_{\rm frame}$,
+$\mathbf r^{\!\top}\mathsf C_r^{-1}\mathbf r$ reproduces \col{chi2_pos}. For an orbit model, the prediction is the
+orbit's effect on the Hipparcos position at $t_\star$ minus its effect on the back-propagated \Gaia{} position,
+\begin{equation}
+\mathbf r_{\rm model}=\mathsf H_{\rm pos}(t_\star)\,\delta\mathbf a_{\rm Hip}-\big[\delta\mathbf x_G+\delta\boldsymbol\mu_G(t_\star-t_{\rm ref})\big],
+\end{equation}
+where $\delta\mathbf a_{\rm Hip}$ is the along-scan photocentre displacement at each Hipparcos epoch,
+$\mathsf H_{\rm pos}(t_\star)$ the position rows of the operator propagated to $t_\star$, and $\delta\mathbf x_G$,
+$\delta\boldsymbol\mu_G$ the orbit's effect on the \Gaia{} catalogue position and proper motion. The operator is rebuilt
+from the public IAD (as \textsc{htof} and Octofitter do); column \col{repaired} gives the number of records removed by the
+repair. The parallax row (\col{d_plx} minus the fitted offset, variance \col{tot_c_pp}) can be added; a companion
+barely affects it. In HGCA terms, $\boldsymbol\mu_{HG}-\boldsymbol\mu_G=-\mathbf r/(t_{\rm ref}-t_\star)$; the
+catalogue also gives this directly. The anomaly \col{dpm_g_hg_*} $=\boldsymbol\mu_G-\boldsymbol\mu_{HG}$ is defined as the
+frame-corrected position difference over the baseline, $(\col{d_ra}-\col{frame_dra})/(t_{\rm ref}-t_\star)$ and likewise
+in declination, formed with zero radial velocity (add \col{persp_dpm_g_hg_*}), with covariance
+(\col{tot_c_*}$+$\col{frame_var_*})$/(t_{\rm ref}-t_\star)^2$ (\col{dpm_g_hg_c_*}) and $\chi^2$ \col{chi2_dpm_g_hg}.
+The long-baseline motion is given in two coordinate bases: \col{pm_hg_gaiaepoch_*} $=$ \col{pm_g_*} $-$
+\col{dpm_g_hg_*}, in the basis at the \Gaia{} epoch, for comparison with \col{pm_g_*}; and \col{pm_hg_*}, in the basis
+at $1991.25+t_\star$, for comparison with the Hipparcos proper motion (both with covariance \col{pm_hg_c_*} and
+cross-covariance \col{pm_hg_g_c_*} with \col{pm_g_*}). For stars without a \Gaia{} radial velocity (\col{rv_used}
+empty, $\sigma_v=30$\,km\,s$^{-1}$) the perspective columns are zero, so \col{chi2_dpm_g_hg}, which omits the
+radial-velocity variance, contains the uncorrected perspective acceleration of nearby stars: for $\tau$ Cet
+\col{chi2_dpm_g_hg} is 13.8 while \col{chi2_pos} is 0.21. Apply a literature radial velocity through \col{rv_sens_*}.
+
+\subsection{Recipe B: with \Gaia{} modelled at the epoch level (DR4)}
+\label{sec:recipeB}
+When the model fits \Gaia's own measurements, \Gaia{} is not data in the Hipparcos rows. Use the Hipparcos measurement
+alone: \col{ra_gaiaframe}, \col{dec_gaiaframe} moved to $t_\star$ with \col{pmra_hip}, \col{pmdec_hip} (or the
+position and proper motion at J1991.25 with \col{hip_cov_*} and the frame terms subtracted from each), with covariance
+\begin{equation}
+\boldsymbol\Sigma=\underbrace{\kH^2\mathsf C_{\rm cat}+\sA^2\mathsf C_A}_{\col{hip_c_*}}+\mathsf C_{\rm frame}
++\big(\col{gaia_k_mag}^2-1\big)\,\col{gaia_c_*}.
+\end{equation}
+The last term is easy to miss. The calibration finds that the propagated \Gaia{} errors are larger than the formal
+ones, by a factor of 1.65--2.3 for DR4. If the model of the \Gaia{} data uses the formal errors, nothing else accounts for
+that excess, and every Hipparcos offset would be overstated, coherently in all stars; in a pooled population analysis
+such a bias would turn into signal. Only the per-magnitude factor is used here: a model that fits the orbit to the epoch
+astrometry carries the photocentre motion that $k_{G,\rm NSS}$ absorbs in the single-star comparison. A model that
+treats the \Gaia{} solution as single-star should use \col{gaia_k} instead. The prediction is the model's centre of mass
+propagated to $1991.25+t_\star$ (including perspective, with the model's radial velocity) plus
+$\mathsf H_{\rm pos}(t_\star)\,\delta\mathbf a_{\rm Hip}$. The parallax offset must match the convention of the \Gaia{}
+parallaxes in the model: 0.121\mas{} with DR4 as published, 0.064\mas{} if DR4's \texttt{tentative\_parallax\_bias} is
+subtracted (both in \texttt{model.json}).
+
+\subsection{Proper-motion rows and Tycho-2}
+The Hipparcos proper motions add a weak, independent constraint. With a \Gaia{} catalogue solution use
+$\boldsymbol\delta$ (\col{d_pmra}$-$\col{frame_dra}$/T'-$\col{frame_dpmra}$+$\col{persp_dpmra}, and likewise in
+declination, with $T'=t_{\rm ref}-t_\star$ the baseline in years) with covariance \col{pm_c_*}, which reproduces
+\col{chi2_pm}. $\boldsymbol\delta$ and $\mathbf r$ are formed from the same Hipparcos solution, so when both are used
+their cross-covariance must be included:
+\begin{equation}
+\mathrm{Cov}(\mathbf r,\boldsymbol\delta)=\mathsf A\,\mathsf C_5\,\mathsf L^{\!\top},\qquad
+\mathsf A=\big(\mathsf I,\ \mathbf 0,\ t_\star\mathsf I\big),\qquad
+\mathsf L=\big(\mathsf I/T',\ \mathbf 0,\ (1+t_\star/T')\,\mathsf I\big),
+\end{equation}
+with $\mathsf C_5$ the five-parameter covariance \col{hip_cov_*} (order $\alpha^*,\delta,\varpi,\mu_{\alpha^*},\mu_\delta$),
+$\mathsf I$ the $2\times2$ identity, and the covariance of $\mathbf r$ from Recipe A and \col{pm_c_*} as the diagonal
+blocks of the joint $4\times4$ covariance. The \Gaia{} contribution to the cross-covariance is negligible. The
+correlation is small for most stars (median $|\rho|\approx0.01$) but exceeds 0.3 for 5\% of them, which would be
+misweighted if $\mathbf r$ and $\boldsymbol\delta$ were treated as independent. With it, the joint $\chi^2$ of
+unperturbed calibration stars follows four degrees of freedom (0.07\% beyond the 99.9\% point for DR4, 0.06\% for DR3).
+With \Gaia{} modelled at the epoch level (Recipe B), use instead the four rows of the Hipparcos solution at J1991.25
+with the corresponding block of \col{hip_cov_*}, which carries these correlations, and the corresponding rows of
+$\mathsf H$.
+
+For a Tycho-2 entry the datum is \col{d_ra}$-$\col{frame_dra}$+$\col{persp_dra} (and likewise in declination); the
+calibrated covariance is \col{sigma_ra}, \col{sigma_dec}, \col{corr_radec}, which include $\varpi_{\Gaia}^2\mathsf Q$
+evaluated at the published \Gaia{} parallax given in \col{plx_gaia} (with \col{plx_gaia_error}; empty where the counterpart
+has no parallax, in which case zero was used); the propagated \Gaia{} error (with \col{gaia_k_mag}) and the frame variance
+are not included. The prediction is the orbit passed through the scan design, Eq.~(\ref{eq:tycholike}) and
+Sect.~\ref{sec:usedesign}. The simpler prediction, the orbit's photocentre displacement at \col{epoch_ra},
+\col{epoch_dec} minus its effect on the back-propagated \Gaia{} position, with the datum corrected by
+$-\varpi\times$\col{plx_leak_ra}, misplaces orbits of a few years by a third of their amplitude
+(Sect.~\ref{sec:scandesign}). For pairs closer than $\sim$1.5\arcsec{} use the blending response of
+Sect.~\ref{sec:blend}. Stars within $\sim$1\arcdeg{} have correlated Tycho-2 errors (\texttt{model.json}).
+Proper-motion-unit columns in the HGCA style (\col{pm_tg_*}, \col{dpm_g_tg_*}, with the neglected parallax corrected by
+\col{plx_gaia} and its error propagated) and empirical null thresholds per class are provided.
+
+\subsection{The Tycho-2 scan-design files}
+\label{sec:usedesign}
+The folder \texttt{catalogues/tycho2\_scan\_design/v1/} contains: \texttt{orbits.parquet} (2,293 rows; the scan law:
+per Hipparcos orbit its epoch, mean scan-circle pole and the pole's motion during the orbit, the transit rate per radian
+of pole motion, and the barycentric position of the Earth); \texttt{hip\_transits.parquet} (3,790,555 rows; per
+Hipparcos star with scan records, 117,950 stars, and per orbit: epoch, scan direction, number of field transits, $\mathsf
+W_k$ at $r=0.20$, and the Earth's position); \texttt{tycho2\_design.parquet} (2,539,913 rows; per Tycho-2 entry the
+source of its transits, the numbers of orbits and transits, $\mathsf E$, $\mathbf b$, the weighted epoch spread, the
+shape of $\mathsf N^{-1}$, the published epochs, $\varpi_{\rm rem}$, $\boldsymbol\mu_{\rm ap}$ and its source, and the
+constant $(\mathsf T-\mathsf E)\boldsymbol\mu_{\rm ap}-\varpi_{\rm rem}\mathbf b$ in \col{const_ra}, \col{const_dec});
+\texttt{tycho\_only\_passes\_plx5.parquet} (the scan-law transits of the 183,036 Tycho-only stars with $\varpi_{\Gaia}>5\mas$,
+for checking a port of the generator); \texttt{tycho\_scan.py}, the reference implementation of the generator and the
+estimator; and \texttt{test\_vectors.json}, transits, $\mathsf W_k$, $\mathsf E$, $\mathbf b$ and the prediction for a
+test path for four stars (three Hipparcos stars, among them 61 Cyg A, and a Tycho-only star with $\varpi>100\mas$).
+
+A fit proceeds as follows. (1) Take the transits $(t_k,\psi_k,w_k)$ from \texttt{hip\_transits.parquet} for an entry
+with a Hipparcos number, and otherwise generate them from \texttt{orbits.parquet} at the observed Tycho-2 position (or
+read them from \texttt{tycho\_only\_passes\_plx5.parquet}). (2) Form $\mathsf W_k$ by Eq.~(\ref{eq:tychoW}) and the
+parallax displacements $\mathbf P_k$ from the Earth's positions. (3) Predict $\sum_k\mathsf W_k\boldsymbol\Delta(t_k)$
+from the model's path relative to the \Gaia{} linear path, add $(\mathsf E-\mathsf T)(\boldsymbol\mu_{\Gaia}-
+\boldsymbol\mu_{\rm ap})-\varpi_{\rm rem}\mathbf b$ from \texttt{tycho2\_design.parquet}, and compare with
+\col{d_ra}$-$\col{frame_dra}$+$\col{persp_dra} and its declination counterpart. (4) Use the covariance of
+Eq.~(\ref{eq:tycholike}): \col{sigma_*}, \col{corr_radec} and \col{frame_var_*}, with $\varpi_{\Gaia}^2\mathsf Q$
+(at \col{plx_gaia}) replaced by $\varpi^2\mathsf Q_b$. Entries with their own Tycho-1 solution may keep the catalogue's
+leak vector, the better per-star predictor, by adding $\varpi\,$(\col{plx_leak_*}$\,-\,\mathbf b$) to the prediction.
+
+%======================================================================
+\section{Limitations}
+\label{sec:limits}
+
+\begin{enumerate}\itemsep1pt
+\item \textbf{The \Gaia{} term.} The DR4 multipliers (1.65--2.3) are larger than the factor of $\sim$1.3 found by
+  \citet{fabricius26} for fainter stars against HST, and their rise towards faint magnitudes is not explained; the
+  release-to-release test supports it, and at $Hp>9$ would accommodate a steeper one. The multipliers also depend on how
+  well the marker separates perturbed stars (Sect.~\ref{sec:gaiaterm}), so a better marker may lower them further. The
+  trade-off with the Hipparcos side leaves $\sA$ uncertain at the 10\% level (2.28 from positions and parallaxes, 2.49
+  from the proper motions).
+\item \textbf{The marker.} Each release's own RUWE, split for DR4 by NSS origin, sets the prior weights. It summarises
+  the epoch data in one number per star; a marker built from the DR4 epoch astrometry (accelerations, orbital curvature)
+  and epoch radial velocities could be more informative still. The steep rise of the DR3 RUWE for the brightest stars
+  is followed by the bright standardisation bins ($G<4$, 4--5, 5--6): 3\% of the DR3 calibration stars brighter than
+  $G=4$ have $z\ge3$ (DR4: 8\%); a residual magnitude trend within a bin would affect only prior weights, which do not
+  enter the calibrated covariances.
+\item \textbf{The brightest stars.} 61 Hipparcos stars brighter than $Hp=4$ have no DR4 counterpart in the main source
+  table; 42 of them are in DR4's separate bright-star astrometry table, which carries no photometry and is not used in
+  this edition.
+\item \textbf{Correlated errors of neighbours} are measured (Sect.~\ref{sec:spatial}) but not part of any per-star
+  column; a pair of Hipparcos stars within $\sim$1\arcdeg{} needs that covariance.
+\item \textbf{Cross-match.} A counterpart is adopted only when the \Gaia{} source has a proper motion, and only one per
+  entry; pairs resolved by \Gaia{} but not by Hipparcos need a non-unique treatment, for which the candidate table is
+  provided.
+\item \textbf{Tycho-2.} The blending response is a measured table rather than a model; the correlated error of
+  neighbours is not in the likelihood.
+\item \textbf{The Tycho-2 scan design.} The a-priori motion removed by the Tycho-2 reduction is inferred, not documented:
+  a motion close to the true one was removed, but the Hipparcos-1997 and Tycho-2 catalogue proper motions cannot be
+  distinguished cleanly, since their difference correlates with real acceleration; the term
+  $(\mathsf E-\mathsf T)(\boldsymbol\mu-\boldsymbol\mu_{\rm ap})$ is $\sim$1\mas{} rms and larger for binaries whose
+  Hipparcos-1997 or Tycho-2 motion is perturbed. Transits are weighted equally and have one epoch per orbit. The calibrated
+  Tycho-2 errors were fitted with the orbit-free prediction at the published epochs and the Tycho-1 leak vector; for
+  unperturbed stars the design changes the prediction only through the motion and leak terms ($\sim$1\mas{} rms), so the
+  calibrated errors stand. Scan-law entries are less exact than entries with own records: $\mathsf E$ is wrong by
+  $\sim$0.06\,yr, so the prediction of a 6-yr orbit is off by $\sim$4--5\% of its amplitude. The design is the single-star
+  estimator; blended entries (Tycho-2 double-star flags D or P) and close pairs need the blending response of
+  Sect.~\ref{sec:blend} in addition.
+\end{enumerate}
+
+%======================================================================
+\section{Summary}
+\label{sec:summary}
+
+We have calibrated the Hipparcos and Tycho-2 positions near 1991 against \Gaia{} DR4, and with the same code against
+DR3. The Hipparcos errors are described by one multiplier near unity and one floor per one-dimensional measurement,
+which also predicts the neighbour correlations and the Hipparcos proper-motion errors. DR4 brings four changes: a
+long-baseline constraint 1.6--4.5 times more precise for $Hp<8$ and dominated by Hipparcos beyond $Hp\approx6$; a frame
+offset relative to Hipparcos that is large (1.3\mas) but rigid, replacing the magnitude- and colour-dependent rotations
+of DR3; formal errors that need larger, magnitude-dependent multipliers (1.65--2.3) whose consistency with DR3 is
+confirmed without Hipparcos; and NSS-origin astrometry, which the model treats with a separate factor and mixture
+classes. Against the HGCA (EDR3), the DR4 edition is up to four times more precise and better calibrated on quiet
+stars. The Tycho-2 observed position is a full-mission average of star-mapper transits, reduced to its published epoch
+with an a-priori motion, and its mean epochs lie 0.3\,yr before the published ones; passed through the scan design we
+provide, \Gaia{} DR4 orbits of 4--6\,yr are recovered at $0.91\pm0.04$ of their amplitude, against 0.60 when evaluated at
+the published epoch, and the parallax leak of Tycho-only stars is predicted with a slope of $1.04\pm0.05$.
+
+%======================================================================
+\begin{thebibliography}{99}
+\setlength{\itemsep}{1pt}\small
+\bibitem[Brandt et al.(2021a)]{brandt21htof} Brandt, G.~M., Michalik, D., Brandt, T.~D., et al. 2021a, AJ, 162, 230
+\bibitem[Brandt et al.(2023)]{brandt23} Brandt, G.~M., Michalik, D., \& Brandt, T.~D. 2023, RAS Techniques and Instruments, 2, 218
+\bibitem[Brandt(2018)]{brandt18} Brandt, T.~D. 2018, ApJS, 239, 31
+\bibitem[Brandt(2021)]{brandt21} Brandt, T.~D. 2021, ApJS, 254, 42
+\bibitem[Brandt et al.(2021b)]{brandt21orvara} Brandt, T.~D., Dupuy, T.~J., Li, Y., et al. 2021b, AJ, 162, 186
+\bibitem[Cantat-Gaudin \& Brandt(2021)]{cantatgaudin21} Cantat-Gaudin, T., \& Brandt, T.~D. 2021, A\&A, 649, A124
+\bibitem[ESA(1997)]{esa97} ESA 1997, The Hipparcos and Tycho Catalogues, ESA SP-1200
+\bibitem[Fabricius et al.(2026)]{fabricius26} Fabricius, C., Babusiaux, C., Luri, X., et al. 2026, A\&A, \textit{Gaia} Data Release 4: Catalogue validation
+\bibitem[Gaia Collaboration et al.(2026)]{gaiadr4} Gaia Collaboration, Brown, A.~G.~A., Vallenari, A., et al. 2026, A\&A, \textit{Gaia} Data Release 4: Content and properties
+\bibitem[H{\o}g et al.(2000)]{hog00} H{\o}g, E., Fabricius, C., Makarov, V.~V., et al. 2000, A\&A, 355, L27
+\bibitem[Kervella et al.(2019)]{kervella19} Kervella, P., Arenou, F., Mignard, F., \& Th\'evenin, F. 2019, A\&A, 623, A72
+\bibitem[Kervella et al.(2022)]{kervella22} Kervella, P., Arenou, F., \& Th\'evenin, F. 2022, A\&A, 657, A7
+\bibitem[Kovalevsky et al.(1997)]{kovalevsky97} Kovalevsky, J., Lindegren, L., Perryman, M.~A.~C., et al. 1997, A\&A, 323, 620
+\bibitem[Leclerc et al.(2023)]{leclerc23} Leclerc, A., Babusiaux, C., Arenou, F., et al. 2023, A\&A, 672, A82
+\bibitem[Lindegren \& Dravins(2021)]{lindegren21dravins} Lindegren, L., \& Dravins, D. 2021, A\&A, 652, A45
+\bibitem[Lindegren et al.(2016)]{lindegren16} Lindegren, L., Lammers, U., Bastian, U., et al. 2016, A\&A, 595, A4
+\bibitem[Michalik et al.(2015)]{michalik15} Michalik, D., Lindegren, L., \& Hobbs, D. 2015, A\&A, 574, A115
+\bibitem[van Leeuwen(2007)]{vl07} van Leeuwen, F. 2007, A\&A, 474, 653
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,8 @@
+['hip', 'proxy', 'rahms', 'dedms', 'vmag', 'varflag', 'r_vmag', 'ra', 'de', 'astroref', 'plx', 'pmra', 'pmde', 'e_radeg', 'e_dedeg', 'e_plx', 'e_pmra', 'e_pmde', 'dera', 'plxra']
+109462 recommended Tycho-2 rows of Hipparcos stars; median E-t_pub [-0.32  -0.261]
+  (E - t_pub) mu_G  [1 = no motion removed]: coef [0.003] +- [0.001]  dchi2 -16  rms regressor [27.92] mas  (N=211723)
+  (E - t_pub)(mu_G - mu_Hip1997): coef [-2.6] +- [0.027]  dchi2 -9321  rms regressor [2.61] mas  (N=211723)
+  (E - t_pub)(mu_G - mu_Tycho2): coef [-2.039] +- [0.029]  dchi2 -4912  rms regressor [0.67] mas  (N=210395)
+  both jointly: coef [-2.344 -1.396] +- [0.028 0.03 ]  dchi2 -11710  rms regressor [2.6  0.67] mas  (N=210395)
+  (plx_G - plx_Hip1997) b  [1 = Hip-1997 parallax removed]: coef [0.776] +- [0.108]  dchi2 -52  rms regressor [0.3] mas  (N=211723)
+  plx_G b  [1 = no parallax removed]: coef [-0.004] +- [0.011]  dchi2 -0  rms regressor [1.45] mas  (N=211723)

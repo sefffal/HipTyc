@@ -1,0 +1,113 @@
+# The HipTyc Catalogue: Hipparcos and Tycho-2 calibrated against Gaia DR4 (and DR3)
+
+This repository presents a calibration of Hipparcos against the Gaia DR4 reference frame, in the spirit of the HGCA (vDR2 and vEDR3) by Tim Brandt (2018, 2021) and the catalogues by Pierre Kervella (2019, 2023).
+As within those works, here we calibrate Hipparcos positions and proper motions against the Gaia DR4 reference frame, as well uncertainty inflations for Gaia solutions. 
+Beyond those works, this catalogue is extended to Tycho-2 (Høg et al., 2000). Tycho-2 catalogues the positions of approximately 2.5 million stars using data from the Hipparcos satellite's star mapper (proper motions were derived through comparisons to ground based surveys and are not considered here). Since Gaia DR4 contains useful epoch astrometry on fainter sources, Tycho-2 positions and this derived long-term proper motion between Tycho-2 and DR4 may help constrain astrometric solutions around stars not included in the Hipparcos catalogue. 
+
+We present near-identical versions of this catalogue calibrated against Gaia DR4, and against DR3 (for validation and comparison with Brandt 2021 & Kervella+ 2023), differing only in how we flag accelerators using within-Gaia data.
+
+**AI Disclosure**
+
+This project was substantially completed by Claude Fable 5.2 & Opus 5.5 under guidance from William Thompson and Dori Blakely. The results have been reviewed, but not the underlying code. The authors intend to provide a more thorough human-written exposition in time. As such, no journal publication is currently planned, though a DOI will be created. 
+
+* **Write-up:** [`paper/catalogue.pdf`](paper/catalogue.pdf): context, method, results, validation, and how to
+  use the catalogue (Sect. "Using the catalogue": files, conventions, Recipe A with a *Gaia* catalogue solution, Recipe B
+  with *Gaia* modelled at the epoch level).
+* **Catalogues:** attached to the [GitHub releases](../../releases) of this repository (below).
+* **Status:** initial public release, **v0.4** (2026 December). The catalogue has not been peer reviewed and has no DOI
+  yet; column names and calibrated numbers may still change. Changes between versions are listed in
+  [`INTERFACE_CHANGES.md`](INTERFACE_CHANGES.md). Comments and issues are very welcome.
+
+## The catalogue files
+
+Each release (`dr4`, `dr3`) has these attachments:
+
+| file | content |
+|---|---|
+| `<release>_v0.4_hipparcos.parquet` | one row per Hipparcos entry (117,955): calibrated proper motions `pm_h_ra`/`_dec` and position-derived long-term proper motions `pm_hg_ra`/`_dec`, and calibrated covariances. |
+| `<release>_v0.4_tycho2.parquet` | one row per Tycho-2 entry (2,539,913): observed position and epochs, calibrated errors, neglected-parallax term, frame term, comparison with *Gaia* |
+| `<release>_v0.4_extras.tar.gz` | `README.md` (definition of every column), `model.json` (every fitted number, with covariances), `candidates.parquet` (all *Gaia* candidates of each Hipparcos entry), `rotation_vectors.csv`, `MANIFEST.json` (provenance and SHA-256 checksums) |
+
+and, independent of the *Gaia* release, `tycho2_scan_design_v1.tar`: the scan design of every Tycho-2 entry, so that an
+orbit can be forward-modelled through the Tycho-2 position (write-up, Sect. "The Tycho-2 scan-design files").
+
+Units are mas, mas/yr and km/s; differences are Hipparcos (or Tycho-2) minus *Gaia*; the frame term is to be
+subtracted, the perspective term (computed for the radial velocity in `rv_used`) to be added. Read the write-up's
+"Files and conventions" before use. A minimal example of Recipe A, in Python:
+
+```python
+import numpy as np, pandas as pd
+h = pd.read_parquet("dr4_v0.4_hipparcos.parquet")
+h = h[h.early_epoch_use == "hipparcos"]
+d = np.column_stack([h.d_ra - h.frame_dra + h.persp_dra, h.d_dec - h.frame_ddec + h.persp_ddec])   # mas, at t_star
+g = np.column_stack([h.rv_sens_ra, h.rv_sens_dec]); s2 = h.rv_sigma_used.values[:, None, None] ** 2
+C = np.stack([[h.tot_c_aa + h.frame_var_aa, h.tot_c_ad + h.frame_var_ad],
+              [h.tot_c_ad + h.frame_var_ad, h.tot_c_dd + h.frame_var_dd]]).transpose(2, 0, 1) + s2 * g[:, :, None] * g[:, None, :]
+chi2 = np.einsum("ni,nij,nj->n", d, np.linalg.inv(C), d)      # without frame_var_* this reproduces chi2_pos
+```
+
+For an orbit model, the prediction of `d` and Recipe B (*Gaia* fitted at the epoch level, Hipparcos-only covariance) are
+in the write-up.
+
+## Reproducing the catalogue
+
+Starting with Python 3.9:
+
+```bash
+pip install -r requirements.txt
+CAL_ROUTE=flathub GAIA_RELEASE=dr3 ./run_all.sh                                   # DR3
+CAL_ROUTE=bulk CAL_BULK_DIR=/path/to/bright_agis GAIA_RELEASE=dr4 ./run_all.sh    # DR4
+```
+
+`./run_all.sh --preflight` checks that a run can start. Each release writes a
+work folder `runs/<release>/` (`CAL_WORKDIR` to change; step logs in `data/logs/`, time and memory per step in
+`data/timing.log`) and its catalogue to `catalogues/<release>/v0.4/`. The DR4 run compares itself with the DR3 catalogue
+if that exists (`comparison/dr3_vs_dr4/`).
+
+**Required Inputs** (everything else is fetched from the ESA archive and CDS on the first run and cached in `static/`):
+
+| input | provide via |
+|---|---|
+| Hipparcos 2007 intermediate data: the Java-tool residual records (`ResRec_JavaTool_2014/H*/H*.d`, [ESA](https://www.cosmos.esa.int/web/hipparcos/hipparcos-2)) | `HIP2_IAD_DIR=<dir>`; default `~/.julia/datadeps/Hipparcos_IAD/ResRec_JavaTool_2014`, where Octofitter.jl downloads the same files |
+| *Gaia* DR3 bright sky (G < 13.5) | fetched from [FlatHUB](https://flathub.flatironinstitute.org) with `CAL_ROUTE=flathub` (~13 min) |
+| *Gaia* DR4 bright sky, with the AGIS solution of NSS-origin sources | cut from the DR4 bulk `gaia_source` and `all_source_astrometry` files with [`tools/dr4_bright_sky/`](tools/dr4_bright_sky/README.md); `CAL_ROUTE=bulk CAL_BULK_DIR=<dir>` |
+| optional: HGCA vEDR3 FITS file (Brandt 2021) | `HGCA_FITS=<file>`: the DR3 run then compares with the HGCA |
+| optional: *Gaia* NSS tables | `CAL_NSS_DIR=<dir of parquet>` or `GAIA_TAP=<url>`: validation against orbit and acceleration solutions |
+
+Everything release-specific is in `scripts/config.py`; a JSON file named by `CAL_CONFIG_OVERRIDE` can correct it
+(the preflight prints a ready-made one when the data do not match the configuration).
+
+**Layout**
+
+| path | content |
+|---|---|
+| `run_all.sh` | the whole pipeline for one release; the order of the steps and the fit options are here |
+| `scripts/` | the steps, numbered roughly in pipeline order; the model is in `calmodel.py`, fitted by `25_unified_fit.py`; `30_build_catalogue.py` writes the catalogue, `31_compare_releases.py` compares two releases |
+| `tools/dr4_bright_sky/` | how the DR4 input table is cut from the bulk files |
+| `paper/` | the write-up (LaTeX source, figures, `analysis.py` for its numbers) |
+| `INTERFACE_CHANGES.md` | column and meaning changes between versions, for readers of the catalogue |
+
+**Pipeline steps**
+
+1. **Cross-match** (`00`–`02c`, `05`): Hipparcos and Tycho-2 entries are matched by position to the *Gaia* bright sky;
+   a non-unique candidate table is kept.
+2. **Hipparcos operator** (`03`, `04`): a per-star linear operator from the scan geometry of the intermediate data, with
+   the corrupted Java-tool records repaired.
+3. **Acceleration marker** (`24`): the release's own unit-weight error of the AGIS solution, standardised per
+   magnitude; with the NSS origin of the *Gaia* astrometry it sets the class of each star's companion-mixture weights.
+4. **Calibration** (`calmodel.py`, `25`): one likelihood for the position and parallax difference with its full 3×3
+   covariance. Hipparcos error = catalogue covariance × k_H + a floor per abscissa propagated through the operator;
+   *Gaia* error = propagated covariance × a factor per magnitude bin (and for NSS-origin rows); a parallax-scaled
+   companion mixture with marker-dependent weights; frame rotation as a function of magnitude and colour plus vector
+   spherical harmonics, all fitted together.
+5. **Hipparcos proper motions** (`32`): calibrated with the same two Hipparcos parameters, as a test on data not used in
+   the fit, and shipped.
+6. **Tycho-2** (`06`, `10`, `13`–`15`, `27`, `33`, `34`, `46`): observed positions against *Gaia* with the published
+   error ellipse rotated by 90° (tested without *Gaia*), the neglected parallax from each star's own Tycho-1 geometry,
+   an error model with its own companion mixture, the blending response of close pairs, and the scan design.
+7. **Catalogue, comparisons, figures** (`30`, `31`, `35`, `36`, then diagnostics and figures).
+
+## Authors and licence
+
+For copyright purposes, the authors are William Thompson (NRC HAA; UVic) and Dori Blakely (MPIA).
+The code is under the MIT licence (`LICENSE`). If you use the catalogue before it has a DOI, please link to this repository and its version.

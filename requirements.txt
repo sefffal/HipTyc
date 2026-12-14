@@ -1,0 +1,9 @@
+# Tested with Python 3.9.1 and exactly these versions; newer ones are expected to work.
+numpy==1.26.4
+scipy==1.13.1
+pandas==2.2.2
+pyarrow==21.0.0
+astropy==5.2.1
+requests==2.32.5
+matplotlib==3.9.4
+healpy==1.17.3

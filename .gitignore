@@ -1,0 +1,13 @@
+# products of a run (see README): not tracked
+runs/
+static/
+catalogues/
+comparison/
+data/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+paper/**/*.aux
+paper/**/*.log
+paper/**/*.out
+paper/**/*.toc
