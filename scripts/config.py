@@ -99,7 +99,8 @@ def select_cols(prefix="",cols=GAIA_COLS):
     m=C["colmap"]; return ",".join(f"{prefix}{m[c]} as {c}" if c in m else f"{prefix}{c}" for c in cols if c not in C.get("missing",()))
 WORK=os.environ.get("CAL_WORKDIR",os.path.join(REPO,"runs",RELEASE)); STATIC=os.environ.get("CAL_STATIC",os.path.join(REPO,"static"))
 STATIC_FILES=["hip1.csv","hip2.csv","iad2_header.parquet","iad2_abscissae.parquet","hip2_operators.parquet","tycho2_full.parquet","tycho2_hip.csv","tycho1_main.parquet"]
-CATALOGUE_VERSION="v0.4"      # default label of the catalogue a run writes (CAL_VERSION overrides)
+CATALOGUE_VERSION="v0.5"        # default label of the catalogue a run writes (CAL_VERSION overrides)
+CATALOGUE_DOI="10.5281/zenodo.25732223"      # DOI of that version, written into its README and MANIFEST (step 30)
 for d in ("data","figures","paper/figures"): os.makedirs(os.path.join(WORK,d),exist_ok=True)
 os.chdir(WORK)
 for f in STATIC_FILES:   # release-independent inputs: link from the cache so they are never re-fetched

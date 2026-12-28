@@ -20,8 +20,8 @@ rv=t.radial_velocity.values; x=[t.ra.values,t.dec.values,t.parallax.values,t.pmr
 def resid(v):
     ra0,dec0,_,pma,pmd=propagate(*x,v,em-cfg.REF_EPOCH); o=offset_mas(t.ra_deg.values,t.de_deg.values,ra0,dec0); return o[0]-pma*(ea-em),o[1]-pmd*(ed-em)
 t["dra"],t["ddec"]=resid(np.zeros(len(t))); r1=resid(np.nan_to_num(rv)); r10=resid(np.full(len(t),10.0))
-t["persp_dra"]=t.dra-r1[0]; t["persp_ddec"]=t.ddec-r1[1]      # ADD to dra, ddec for the Gaia radial velocity (0 where none)
-t["rv_sens_ra"]=(t.dra-r10[0])/10; t["rv_sens_dec"]=(t.ddec-r10[1])/10
+t["persp_dra"]=r1[0]-t.dra; t["persp_ddec"]=r1[1]-t.ddec      # residual with the Gaia radial velocity minus residual without: ADD to dra, ddec (0 where none)
+t["rv_sens_ra"]=(r10[0]-t.dra)/10; t["rv_sens_dec"]=(r10[1]-t.ddec)/10
 dt=cfg.REF_EPOCH-em
 ga=np.sqrt(t.ra_error**2+(dt*t.pmra_error)**2-2*dt*t.ra_pmra_corr*t.ra_error*t.pmra_error)*1.0
 gd=np.sqrt(t.dec_error**2+(dt*t.pmdec_error)**2-2*dt*t.dec_pmdec_corr*t.dec_error*t.pmdec_error)

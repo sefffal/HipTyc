@@ -9,15 +9,15 @@
    "tycho2": 14242,
    "none": 2449
   },
-  "rv_used": 98027,
+  "rv_used": 98181,
   "persp_gt": [
-   3218,
-   244,
+   3315,
+   265,
    16
   ],
-  "mean_pcore": 0.6094265987408848,
+  "mean_pcore": 0.609426208957584,
   "hgca_common": 115338,
-  "rank_chi2_vs_hgca": 0.9382220384140235,
+  "rank_chi2_vs_hgca": 0.9382469180675136,
   "tycho_counterpart": 2393141
  },
  "dr4": {
@@ -30,18 +30,18 @@
    "tycho2": 15802,
    "none": 607
   },
-  "rv_used": 108487,
+  "rv_used": 108653,
   "persp_gt": [
-   3772,
-   306,
+   3870,
+   322,
    16
   ],
-  "mean_pcore": 0.5950476082548051,
-  "mean_pcore_nss": 0.06894725385131831,
-  "mean_pcore_single": 0.7404044203568257,
+  "mean_pcore": 0.5950460797412195,
+  "mean_pcore_nss": 0.06894732780957491,
+  "mean_pcore_single": 0.7404024490946343,
   "check_chi2_full_vs_catalogue": 0.0,
   "hgca_common": 115264,
-  "rank_chi2_vs_hgca": 0.6840940100087793,
+  "rank_chi2_vs_hgca": 0.6841080885623229,
   "tycho_counterpart": 2413048
  }
 }

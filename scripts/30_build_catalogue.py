@@ -44,9 +44,9 @@ col(g,"sep_backprop_mas",d.sep91.values,"separation of the counterpart from the 
 col(g,"sep_second_mas",d.sep91_second.values,"the same for the second-closest candidate with a proper motion [mas]")
 col(g,"in_calibration",d.in_calibration.values,"used to fit the calibration: plain 5-parameter solution, consistent scan records, unambiguous counterpart, Gaia parallax > 0")
 col(g,"t_star",d.tstar.clip(-1.5,1.5).values,"epoch of the position datum, years from J1991.25: minimises the Hipparcos position variance")
-# Perspective acceleration is NOT applied in the catalogue's data columns (decision by Will, 2026-11-26): d_ra, d_dec use
-# v_r = 0. The calibration itself needs the term (it is what chi2_pos and p_core were computed with), so it is shipped
-# separately for the user to add, exactly for the radial velocity used and as a sensitivity for any other.
+# Two sets of columns. The POSITION-SPACE datum (d_ra, d_dec, d_pmra, d_pmdec) is for orbit models that carry their own radial
+# velocity: v_r = 0, with the perspective term beside it (persp_*, to be added) and its sensitivity to v_r (rv_sens_*). The
+# PROPER MOTIONS (pm_h, pm_hg, pm_g and their differences, below) are ready to use, as in the HGCA: perspective included.
 from calib import propagate, offset_mas
 ts_=d.tstar.clip(-1.5,1.5).values; xg=[d.ra.values,d.dec.values,d.parallax.values,d.pmra.values,d.pmdec.values]
 r1_,q1_,*_=propagate(*xg,d.radial_velocity.values,-cfg.T+ts_); r0_,q0_,*_=propagate(*xg,np.zeros(N),-cfg.T+ts_); persp_a,persp_d=offset_mas(r0_,q0_,r1_,q1_)
@@ -54,7 +54,9 @@ col(g,"d_ra",d.dra.values-persp_a,"Hipparcos minus back-propagated Gaia at t_sta
 col(g,"d_dec",d.ddec.values-persp_d,"the same in declination [mas]")
 col(g,"persp_dra",persp_a,"perspective-acceleration term for the radial velocity rv_used [mas]: ADD to d_ra (0 where no radial velocity was available)"); col(g,"persp_ddec",persp_d,"the same in declination [mas]")
 col(g,"rv_sens_ra",-d.grv_a.values,"sensitivity of d_ra to the radial velocity [mas per km/s]: for another v_r add rv_sens_ra x v_r instead of persp_dra (linear to 0.01 mas except for the ~10 fastest nearby stars)"); col(g,"rv_sens_dec",-d.grv_d.values,"the same in declination")
-col(g,"rv_used",d.radial_velocity.values,f"radial velocity the calibration used: Gaia {rel.upper()} [km/s]; NaN = none"); col(g,"rv_sigma_used",d.sig_rv.values,"its uncertainty as used [km/s]: catalogue error with a 0.5 km/s floor; 30 km/s where there is no radial velocity")
+col(g,"rv_used",d.radial_velocity.values,"radial velocity used for this star [km/s] (rv_source, rv_reference); NaN = none known: taken as 0 +- 30 km/s"); col(g,"rv_sigma_used",d.sig_rv.values,"its uncertainty as used [km/s]: published error with a 0.5 km/s floor; 30 km/s where there is no radial velocity")
+col(g,"rv_source",d.rv_source.values,f"where rv_used comes from: gaia_{rel} (this release), literature (scripts/literature_rv.csv: stars whose perspective term matters and that have no radial velocity in this release, or one uncertain by more than {cm.RV_BAD:g} km/s) or none. The calibration was fitted with the Gaia {rel.upper()} velocities alone")
+col(g,"rv_reference",d.rv_reference.values,"reference of a literature radial velocity (bibcode, or Gaia DR4); empty otherwise")
 col(g,"d_plx",A["y"][:,2],"Hipparcos minus Gaia parallax [mas]; the fitted offset is in model.json")
 col(g,"frame_dra",fa,"frame term at this star (Hipparcos minus Gaia frame, at the Hipparcos epoch), alpha* [mas]: subtract from d_ra")
 col(g,"frame_ddec",fd,"the same in declination [mas]")
@@ -73,7 +75,7 @@ kGm=cm.gaia_scale(par,d.phot_g_mean_mag.values); kGnn=np.where(d.nss_origin.valu
 assert np.allclose(kGm*kGnn,kGs)
 col(g,"gaia_k_mag",kGm,"(v0.3) per-magnitude part of gaia_k: model.json kG x kGb<bin> for the star's G (bins split at 6,7,8,9,10): the Gaia error-model scale for any star of this magnitude")
 col(g,"gaia_k_nss",kGnn,"(v0.3) NSS-origin part of gaia_k: model.json kGn if the Gaia row's astrometry is of NSS origin (nss_origin), else 1; gaia_k = gaia_k_mag x gaia_k_nss. A fit that models the orbit from Gaia epoch data may leave this factor out")
-col(g,"chi2_pos",chi2,"position difference d_* + persp_d* - frame_d*, in the calibrated covariance tot_c_* PLUS the radial-velocity term rv_sigma_used^2 x rv_sens rv_sens' but WITHOUT the frame-term variance frame_var_* (2 degrees of freedom for an unperturbed star); a calibration diagnostic. chi2_dpm_g_hg is the same difference with frame_var_* and without the radial-velocity term")
+col(g,"chi2_pos",chi2,"position difference d_* + persp_d* - frame_d*, in the calibrated covariance tot_c_* PLUS the radial-velocity term rv_sigma_used^2 x rv_sens rv_sens' but WITHOUT the frame-term variance frame_var_* (2 degrees of freedom for an unperturbed star); a calibration diagnostic. chi2_dpm_g_hg is the same difference with frame_var_*")
 col(g,"p_core",s["p_core"],"posterior probability, under the calibration mixture, that the star belongs to the unperturbed component (a calibration diagnostic, not a detection statistic)")
 # ---- proper-motion rows (Will, 2026-11-26): the full calibrated five-parameter covariance, the Hipparcos proper motion
 # against the long-baseline motion mu_HG = (x_Gaia(ref) - x_Hip(t_star))/T' (Gaia's own proper motion cancels in it), and the
@@ -99,33 +101,32 @@ if has_pm:
     for n,v in (("frame_pm_var_aa",pva),("frame_pm_var_ad",pvx),("frame_pm_var_dd",pvd)): col(g,n,v,"covariance of the proper-motion frame term from the fit [mas^2/yr^2]")
     ra_,rd_=dpa1-fa/Tp-pfa,dpd1-fd/Tp-pfd; dt_=PC[:,0,0]*PC[:,1,1]-PC[:,0,1]**2      # v0.3: position frame term removed from the long-baseline motion too (32)
     col(g,"chi2_pm",(PC[:,1,1]*ra_**2-2*PC[:,0,1]*ra_*rd_+PC[:,0,0]*rd_**2)/dt_,"proper-motion difference after its frame term and the perspective term, in pm_c_* (2 degrees of freedom for an unperturbed star); a calibration diagnostic")
-# ---- HGCA-style proper-motion units (harmonisation with TGCA, 2026-12-01). Three proper motions in the Gaia frame and the
-# anomalies between them, with calibrated covariances: mu_HG = long-baseline motion, (Gaia position at its epoch - Hipparcos
-# position at t_star, frame term removed) / (T - t_star), formed with zero radial velocity like d_ra; mu_G = Gaia's own proper
-# motion (covariance kG^2 x catalogue); mu_H = Hipparcos proper motion with its frame term removed. Perspective acceleration is
-# NOT applied (persp_* columns as for positions). The Hipparcos parallax was solved, so no Gaia parallax enters these.
+# ---- proper motions, ready to use as in the HGCA (v0.5). Three proper motions with calibrated covariances and the differences
+# between them: mu_H = Hipparcos, mu_HG = long-baseline motion (Gaia position at its epoch - Hipparcos position at t_star, over
+# T - t_star), mu_G = Gaia. All three have the frame terms removed and are given AT THE GAIA EPOCH, in its coordinate basis, with
+# perspective acceleration included for rv_used: for a star without a companion they agree within their errors. The part of each that
+# depends on v_r is in persp_included_*; its uncertainty is in the covariances. The Hipparcos parallax was solved, so no Gaia
+# parallax enters these.
 Cg5=cm.gaia_cov5(d)*kGs[:,None,None]**2; Cg5[:,3,3]+=aG**2; Cg5[:,4,4]+=aG**2; Tp2=Tp**2      # (v0.3) per-star scale and the Gaia proper-motion floor
 if not has_pm: raise SystemExit("ERROR: the proper-motion frame term (32 predicted) is required for the proper-motion-unit columns")
-pm_hg_a=pa0-(d.dra.values-persp_a-fa)/Tp; pm_hg_d=pd0-(d.ddec.values-persp_d-fd)/Tp
-col(g,"pm_hg_ra",pm_hg_a,"long-baseline proper motion (Gaia position at the Gaia epoch minus Hipparcos position at t_star, frame term removed, over T - t_star), alpha* [mas/yr], expressed in the coordinate basis at J1991.25 + t_star (Gaia's proper motion transported there with zero RV): the basis of pm_h, so dpm_h_hg = pm_h - pm_hg. NOT for comparison with pm_g: use pm_hg_gaiaepoch_ra. Zero radial velocity"); col(g,"pm_hg_dec",pm_hg_d,"the same in declination (J1991.25 + t_star basis; compare with pm_h, not pm_g)")
-# (v0.3.1) the anomaly against Gaia's own proper motion is formed directly from the position difference: pm_g - pm_hg would carry
-# the zero-RV transport term pm_g - pa0 (Gaia's proper motion at its epoch minus the same motion transported to J1991.25 + t_star)
-dga=(d.dra.values-persp_a-fa)/Tp; dgd=(d.ddec.values-persp_d-fd)/Tp
-col(g,"pm_hg_gaiaepoch_ra",d.pmra.values-dga,"(v0.3.1) the same long-baseline proper motion in the coordinate basis at the Gaia epoch: pm_g - dpm_g_hg, for comparison with pm_g. Covariance pm_hg_c_*, cross-covariance with pm_g pm_hg_g_c_* (as for pm_hg). Zero radial velocity"); col(g,"pm_hg_gaiaepoch_dec",d.pmdec.values-dgd,"(v0.3.1) the same in declination")
-vHa=CHc[:,0,0]+Cg5[:,0,0]+vaa; vHx=CHc[:,0,1]+Cg5[:,0,1]+vad; vHd=CHc[:,1,1]+Cg5[:,1,1]+vdd
-for n,v in (("pm_hg_c_aa",vHa/Tp2),("pm_hg_c_ad",vHx/Tp2),("pm_hg_c_dd",vHd/Tp2)): col(g,n,v,"calibrated covariance of (pm_hg_ra, pm_hg_dec) [mas^2/yr^2]: (Hipparcos position at t_star + kG^2 Gaia position at its epoch + frame term) / (T - t_star)^2")
+dga=(d.dra.values-fa)/Tp; dgd=(d.ddec.values-fd)/Tp      # mu_G - mu_HG: the frame- and perspective-corrected position difference over the baseline
+col(g,"pm_hg_ra",d.pmra.values-dga,"long-baseline proper motion (Gaia position at the Gaia epoch minus Hipparcos position at t_star, over T - t_star), alpha* [mas/yr], at the Gaia epoch: frame term removed, perspective acceleration for rv_used INCLUDED (persp_included_pm_hg_ra). Compare directly with pm_g and pm_h, as pmra_hg of the HGCA"); col(g,"pm_hg_dec",d.pmdec.values-dgd,"the same in declination")
+col(g,"persp_included_pm_hg_ra",-persp_a/Tp,"perspective acceleration included in pm_hg_ra, for rv_used [mas/yr]; 0 where there is no radial velocity. SUBTRACT to undo it; for another velocity v add -rv_sens_ra x (v - rv_used)/(T - t_star)"); col(g,"persp_included_pm_hg_dec",-persp_d/Tp,"the same in declination")
+_,_,_,pa10,pd10=propagate(*xg,np.full(N,10.0),-cfg.T+ts_); sv2=d.sig_rv.values**2; sa_,sd_=d.grv_a.values,d.grv_d.values; ka=(pa0-pa10)/10; kd=(pd0-pd10)/10      # sensitivities to v_r of the position difference (up to sign) and of mu_H
+vHa=CHc[:,0,0]+Cg5[:,0,0]+vaa+sv2*sa_**2; vHx=CHc[:,0,1]+Cg5[:,0,1]+vad+sv2*sa_*sd_; vHd=CHc[:,1,1]+Cg5[:,1,1]+vdd+sv2*sd_**2
+for n,v in (("pm_hg_c_aa",vHa/Tp2),("pm_hg_c_ad",vHx/Tp2),("pm_hg_c_dd",vHd/Tp2)): col(g,n,v,"calibrated covariance of (pm_hg_ra, pm_hg_dec) [mas^2/yr^2]: (Hipparcos position at t_star + gaia_k^2 x Gaia position at its epoch + frame term + radial-velocity uncertainty) / (T - t_star)^2")
 col(g,"pm_g_ra",d.pmra.values,f"Gaia {rel.upper()} proper motion, alpha* [mas/yr], as published"); col(g,"pm_g_dec",d.pmdec.values,"the same in declination")
 for n,v in (("pm_g_c_aa",Cg5[:,3,3]),("pm_g_c_ad",Cg5[:,3,4]),("pm_g_c_dd",Cg5[:,4,4])): col(g,n,v,"calibrated covariance of the Gaia proper motion: gaia_k^2 x catalogue + aG^2 I [mas^2/yr^2]")
 for n,v in (("pm_hg_g_c_aa",Cg5[:,0,3]/Tp),("pm_hg_g_c_ad",Cg5[:,0,4]/Tp),("pm_hg_g_c_da",Cg5[:,1,3]/Tp),("pm_hg_g_c_dd",Cg5[:,1,4]/Tp)): col(g,n,v,"covariance between pm_hg (first index) and pm_g (second) through the Gaia position-proper motion correlation [mas^2/yr^2]")
-col(g,"pm_h_ra",d.pm_ra.values-pfa,"Hipparcos (2007) proper motion with its frame term removed (pmra_hip - frame_dpmra), alpha* [mas/yr]"); col(g,"pm_h_dec",d.pm_de.values-pfd,"the same in declination")
-for n,(i,j),fv in (("pm_h_c_aa",(3,3),pva),("pm_h_c_ad",(3,4),pvx),("pm_h_c_dd",(4,4),pvd)): col(g,n,C5[:,i,j]+fv,"calibrated covariance of pm_h: hip_cov_pm* + frame_pm_var_* [mas^2/yr^2]")
-Ga=(C-A["F"])[:,0,0]+vaa; Gx=(C-A["F"])[:,0,1]+vad; Gd=(C-A["F"])[:,1,1]+vdd
-col(g,"dpm_g_hg_ra",dga,"(v0.3.1: CHANGED) proper-motion anomaly mu_G - mu_HG, alpha* [mas/yr], defined EXACTLY as (d_ra - frame_dra)/(T - t_star): the frame-corrected position difference over the baseline; zero radial velocity (ADD persp_dpm_g_hg_ra). v0.3 formed pm_g - pm_hg with pm_hg in the J1991.25 + t_star basis and so carried Gaia's zero-RV proper-motion transport term (large for high-proper-motion stars)"); col(g,"dpm_g_hg_dec",dgd,"(v0.3.1: CHANGED) the same in declination: (d_dec - frame_ddec)/(T - t_star)")
-col(g,"persp_dpm_g_hg_ra",persp_a/Tp,"perspective-acceleration term of dpm_g_hg_ra for rv_used [mas/yr]: ADD"); col(g,"persp_dpm_g_hg_dec",persp_d/Tp,"the same in declination")
-for n,v in (("dpm_g_hg_c_aa",Ga/Tp2),("dpm_g_hg_c_ad",Gx/Tp2),("dpm_g_hg_c_dd",Gd/Tp2)): col(g,n,v,"calibrated covariance of the anomaly (tot_c_* + frame_var_*) / (T - t_star)^2 [mas^2/yr^2]; radial-velocity variance not included")
-ra2,rd2=dga+persp_a/Tp,dgd+persp_d/Tp; dt2=Ga*Gd-Gx**2
-col(g,"chi2_dpm_g_hg",(Gd*ra2**2-2*Gx*ra2*rd2+Ga*rd2**2)/dt2*Tp2,"(v0.3.1: CHANGED, rebuilt from the corrected dpm_g_hg) chi2 (2 dof) of dpm_g_hg + persp_dpm_g_hg in dpm_g_hg_c_*: i.e. the frame-corrected, perspective-corrected position difference in tot_c_* + frame_var_*, radial-velocity variance NOT included (HGCA's chisq). Compare chi2_pos: radial-velocity variance included, frame variance NOT included")
-col(g,"dpm_h_hg_ra",d.pm_ra.values-pfa-pm_hg_a,"Hipparcos anomaly pm_h - pm_hg, alpha* [mas/yr] (= d_pmra - frame_dra/(T - t_star) - frame_dpmra; v0.3: both frame terms consistent, no residual spin from the position frame term); zero radial velocity"); col(g,"dpm_h_hg_dec",d.pm_de.values-pfd-pm_hg_d,"the same in declination")
+col(g,"pm_h_ra",d.pmra.values-pa1+d.pm_ra.values-pfa,"Hipparcos (2007) proper motion with its frame term removed, carried to the Gaia epoch and its coordinate basis, alpha* [mas/yr]: pmra_hip - frame_dpmra plus the change of the star's proper motion over the baseline (perspective acceleration for rv_used INCLUDED). At J1991.25 it is pmra_hip - frame_dpmra"); col(g,"pm_h_dec",d.pmdec.values-pd1+d.pm_de.values-pfd,"the same in declination")
+col(g,"persp_included_pm_h_ra",pa0-pa1,"perspective acceleration included in pm_h_ra, for rv_used [mas/yr]; 0 where there is no radial velocity. SUBTRACT to undo it"); col(g,"persp_included_pm_h_dec",pd0-pd1,"the same in declination")
+for n,(i,j),fv,kk in (("pm_h_c_aa",(3,3),pva,ka*ka),("pm_h_c_ad",(3,4),pvx,ka*kd),("pm_h_c_dd",(4,4),pvd,kd*kd)): col(g,n,C5[:,i,j]+fv+sv2*kk,"calibrated covariance of pm_h: hip_cov_pm* + frame_pm_var_* + radial-velocity uncertainty [mas^2/yr^2]")
+Ga=C[:,0,0]+vaa; Gx=C[:,0,1]+vad; Gd=C[:,1,1]+vdd      # C contains the radial-velocity term
+col(g,"dpm_g_hg_ra",dga,"proper-motion anomaly pm_g - pm_hg, alpha* [mas/yr]: (d_ra + persp_dra - frame_dra)/(T - t_star), frame term removed and perspective acceleration for rv_used INCLUDED (undo it by adding persp_included_pm_hg_ra)"); col(g,"dpm_g_hg_dec",dgd,"the same in declination")
+for n,v in (("dpm_g_hg_c_aa",Ga/Tp2),("dpm_g_hg_c_ad",Gx/Tp2),("dpm_g_hg_c_dd",Gd/Tp2)): col(g,n,v,"calibrated covariance of the anomaly dpm_g_hg [mas^2/yr^2]: (tot_c_* + frame_var_* + rv_sigma_used^2 x rv_sens rv_sens') / (T - t_star)^2, i.e. including the radial-velocity uncertainty")
+dt2=Ga*Gd-Gx**2
+col(g,"chi2_dpm_g_hg",(Gd*dga**2-2*Gx*dga*dgd+Ga*dgd**2)/dt2*Tp2,"chi2 (2 degrees of freedom for an unperturbed star) of dpm_g_hg in dpm_g_hg_c_*, as chisq of the HGCA. chi2_pos is the same difference without the frame-term variance")
+col(g,"dpm_h_hg_ra",dpa1-fa/Tp-pfa,"Hipparcos anomaly pm_h - pm_hg, alpha* [mas/yr]; perspective acceleration for rv_used INCLUDED in both. Equal to d_pmra + persp_dpmra - frame_dra/(T - t_star) - frame_dpmra"); col(g,"dpm_h_hg_dec",dpd1-fd/Tp-pfd,"the same in declination")
 col(g,"marker_z",d.z_marker.values,"Gaia-internal acceleration marker of the release: RUWE^(2/3) of the AGIS solution, standardised per G bin by the median and the lower half-width (24_accel_markers.py; DR4: AGIS refill for NSS-origin rows)")
 split_=o.get("nsssplit")=="1"
 col(g,"nss_origin",d.nss_origin.values.astype(bool),"(v0.3) Gaia row's astrometry is of NSS origin in the release (DR4: astrometry_origin nss_*, values refilled with the source's AGIS solution; DR3: non_single_star bit 1)")
@@ -168,8 +169,8 @@ if os.path.exists("data/candidates_union.csv"):
 import tycho_common as tc
 T=pd.read_parquet("data/tycho2_full.parquet")[["id","hip","ra_deg","de_deg","ep_ra1990","ep_de1990","e_ra_deg","e_de_deg","corr","vt_mag","bt_mag","posflg"]]; T=T[np.isfinite(T.ra_deg)].reset_index(drop=True)
 import pyarrow.parquet as pq
-want=["id","source_id","phot_g_mean_mag","bp_rp","dra","ddec","persp_dra","persp_ddec","rv_sens_ra","rv_sens_dec","number_of_neighbours","ruwe","parallax","parallax_error","pmra","pmdec",
-   "ra_error","dec_error","pmra_error","pmdec_error","ra_dec_corr","ra_parallax_corr","ra_pmra_corr","ra_pmdec_corr","dec_parallax_corr","dec_pmra_corr","dec_pmdec_corr","parallax_pmra_corr","parallax_pmdec_corr","pmra_pmdec_corr","radial_velocity"]
+want=["id","source_id","ra","dec","phot_g_mean_mag","bp_rp","dra","ddec","persp_dra","persp_ddec","rv_sens_ra","rv_sens_dec","number_of_neighbours","ruwe","parallax","parallax_error","pmra","pmdec",
+   "ra_error","dec_error","pmra_error","pmdec_error","ra_dec_corr","ra_parallax_corr","ra_pmra_corr","ra_pmdec_corr","dec_parallax_corr","dec_pmra_corr","dec_pmdec_corr","parallax_pmra_corr","parallax_pmdec_corr","pmra_pmdec_corr","radial_velocity","radial_velocity_error"]
 have_=pq.read_schema("data/tycho_all_residuals.parquet").names; lackc=[c for c in want if c not in have_]
 if [c for c in lackc if not c.endswith("_corr")]: raise SystemExit(f"ERROR: data/tycho_all_residuals.parquet lacks {lackc}")
 if lackc: print("NOTE: Gaia correlations",lackc,"not in the Tycho-2 rows (an older 06): taken as 0 in the Gaia covariance of the Tycho-2 proper-motion columns")
@@ -209,7 +210,18 @@ colt("err_scale_ra",sig_a/ea,"sigma_ra / e_ra: the multiplier that turns the pub
 colt("err_scale_dec",sig_d/ed,"sigma_dec / e_dec (CHANGED 2026-12-01, as err_scale_ra)")
 colt("neighbour_inflation",nbf,"the bright-neighbour factor alone (1 = isolated), included in sigma_*"); colt("pos_flag",T.posflg.fillna(" ").values,"Tycho-2 position flag: blank = normal, P = photocentre, D = double treatment")
 colt("d_ra",T.dra.values,"observed minus back-propagated Gaia at the Tycho epochs, alpha* [mas]; Gaia propagated with ZERO radial velocity (CHANGED 2026-12-01: was with the Gaia radial velocity); frame term NOT removed; neglected parallax NOT corrected"); colt("d_dec",T.ddec.values,"the same in declination [mas]")
-colt("persp_dra",T.persp_dra.fillna(0).values,"perspective-acceleration term for the Gaia radial velocity [mas]: ADD to d_ra (0 where none)"); colt("persp_ddec",T.persp_ddec.fillna(0).values,"the same in declination")
+nogaia=~np.isfinite(T.dra.values); vT,svT,srcT,refT=cm.literature_rv(hipn,T.radial_velocity.values,np.where(np.isfinite(T.radial_velocity),np.hypot(np.nan_to_num(T.radial_velocity_error.values),0.5),30.0),rel)
+pTa,pTd=T.persp_dra.fillna(0).values.copy(),T.persp_ddec.fillna(0).values.copy(); isl=(srcT=="literature")&~nogaia; em_=(T.ep_ra1990.values+T.ep_de1990.values)/2+1990
+def tyc_persp(v,k):      # perspective term of (d_ra, d_dec) at the Tycho-2 epochs, as in 10_tycho_dr3.py: position at v_r = 0 minus position at v
+    R=[]
+    for w in (np.zeros(int(k.sum())),v[k]):
+        a_,b_,_,pma,pmd=propagate(*[T[c].values[k] for c in ("ra","dec","parallax","pmra","pmdec")],w,em_[k]-cfg.REF_EPOCH); R.append((a_,b_,pma*(T.ep_ra1990.values[k]+1990-em_[k]),pmd*(T.ep_de1990.values[k]+1990-em_[k])))
+    o_=offset_mas(R[0][0],R[0][1],R[1][0],R[1][1]); return o_[0]+R[0][2]-R[1][2],o_[1]+R[0][3]-R[1][3]
+ck=np.isfinite(T.radial_velocity.values)&~nogaia&(np.hypot(pTa,pTd)>1); oa,od=tyc_persp(T.radial_velocity.values,ck); assert np.allclose(oa,pTa[ck],atol=1e-3) and np.allclose(od,pTd[ck],atol=1e-3),"persp_* of 10_tycho_dr3.py disagrees with step 30 (sign or epoch)"
+pTa[isl],pTd[isl]=tyc_persp(vT,isl); print("Tycho-2 rows with a literature radial velocity:",int(isl.sum()),"; perspective terms > 1 mas checked:",int(ck.sum()))
+colt("persp_dra",pTa,"perspective-acceleration term for the radial velocity rv_used [mas]: ADD to d_ra (0 where none)"); colt("persp_ddec",pTd,"the same in declination")
+colt("rv_used",np.where(nogaia,np.nan,vT),"radial velocity used for this star [km/s] (rv_source, rv_reference); NaN = none known: taken as 0 +- 30 km/s"); colt("rv_sigma_used",np.where(nogaia,np.nan,svT),"its uncertainty as used [km/s]: published error with a 0.5 km/s floor; 30 km/s where there is no radial velocity")
+colt("rv_source",np.where(nogaia,"none",srcT),"where rv_used comes from, as in hipparcos.parquet"); colt("rv_reference",np.where(nogaia,"",refT),"reference of a literature radial velocity; empty otherwise")
 colt("rv_sens_ra",T.rv_sens_ra.values,"sensitivity of d_ra to the radial velocity [mas per km/s]"); colt("rv_sens_dec",T.rv_sens_dec.values,"the same in declination")
 colt("frame_dra",fa,"frame term (Hipparcos-system minus Gaia frame) [mas]: subtract from d_ra"); colt("frame_ddec",fd,"the same in declination [mas]")
 colt("frame_var_aa",vaa,"covariance of the frame term from the fit [mas^2]"); colt("frame_var_ad",vad,"[mas^2]"); colt("frame_var_dd",vdd,"[mas^2]")
@@ -236,24 +248,44 @@ colt("plx_gaia",T.parallax.values,"(v0.3.1) parallax of the Gaia counterpart as 
 colt("plx_gaia_error",T.parallax_error.values,"(v0.3.1) its published (formal, unscaled) error [mas]: the value in the dpm_g_tg_c_* / pm_tg_c_* leak-error term")
 kGtm=cm.gaia_scale(par,T.phot_g_mean_mag.values); colt("gaia_k_mag",kGtm,"(v0.3) per-magnitude part of the Gaia covariance multiplier (model.json kG x kGb<bin>)"); colt("gaia_k_nss",np.where(nssT,float(par.get("kGn",1.0)),1.0),"(v0.3) NSS-origin part (model.json kGn for NSS-origin Gaia rows, else 1); the Gaia covariance used here is (gaia_k_mag x gaia_k_nss)^2 x formal")
 for n,v in (("pm_g_c_aa",Cg[:,3,3]),("pm_g_c_ad",Cg[:,3,4]),("pm_g_c_dd",Cg[:,4,4])): colt(n,v,"calibrated covariance of the Gaia proper motion: gaia_k^2 x catalogue + aG^2 I [mas^2/yr^2]")
-colt("dpm_g_tg_ra",ca_/Tpa,"proper-motion anomaly pm_g - pm_tg, alpha* [mas/yr] = (d_ra - frame_dra - Gaia parallax x plx_leak_ra) / (T_Gaia - epoch_ra): applies GAIA's parallax to the neglected-parallax term; zero radial velocity (add persp_dra/(T_Gaia - epoch_ra))")
+ca0,cd0=ca_,cd_; ca_=ca_+pTa; cd_=cd_+pTd
+colt("dpm_g_tg_ra",ca_/Tpa,"proper-motion anomaly pm_g - pm_tg, alpha* [mas/yr] = (d_ra + persp_dra - frame_dra - Gaia parallax x plx_leak_ra) / (T_Gaia - epoch_ra): applies GAIA's parallax to the neglected-parallax term; perspective acceleration for rv_used INCLUDED (undo it by adding persp_included_pm_tg_ra)")
 colt("dpm_g_tg_dec",cd_/Tpd,"the same in declination")
-colt("pm_tg_ra",T.pmra.values-ca_/Tpa,"long-baseline proper motion Tycho-2 -> Gaia (pm_g - dpm_g_tg), alpha* [mas/yr]: Gaia position at its epoch minus the Tycho-2 position (frame removed, neglected parallax corrected with Gaia's parallax) over the baseline, to first order"); colt("pm_tg_dec",T.pmdec.values-cd_/Tpd,"the same in declination")
+colt("pm_tg_ra",T.pmra.values-ca_/Tpa,"long-baseline proper motion Tycho-2 -> Gaia (pm_g - dpm_g_tg), alpha* [mas/yr]: Gaia position at its epoch minus the Tycho-2 position (frame removed, neglected parallax corrected with Gaia's parallax) over the baseline, to first order; at the Gaia epoch, perspective acceleration for rv_used INCLUDED: compare directly with pm_g"); colt("pm_tg_dec",T.pmdec.values-cd_/Tpd,"the same in declination")
+colt("persp_included_pm_tg_ra",-pTa/Tpa,"perspective acceleration included in pm_tg_ra, for rv_used [mas/yr]; 0 where there is no radial velocity. SUBTRACT to undo it"); colt("persp_included_pm_tg_dec",-pTd/Tpd,"the same in declination")
 sp2=T.parallax_error.values**2
 # covariance of the anomaly: Tycho-2 (calibrated) + kG^2 Gaia propagated + frame + Gaia parallax through the leak, over the baselines
 dta=cfg.REF_EPOCH-TO.epoch_ra.values; dtd=cfg.REF_EPOCH-TO.epoch_dec.values
 gaa=Cg[:,0,0]+dta**2*Cg[:,3,3]-2*dta*Cg[:,0,3]; gdd=Cg[:,1,1]+dtd**2*Cg[:,4,4]-2*dtd*Cg[:,1,4]; gad=Cg[:,0,1]-dtd*Cg[:,0,4]-dta*Cg[:,3,1]+dta*dtd*Cg[:,3,4]
-Aaa=sTa+gaa+vaa+sp2*Lra**2; Add=sTd+gdd+vdd+sp2*Lde**2; Aad=sTx+gad+vad+sp2*Lra*Lde
-for n,v in (("dpm_g_tg_c_aa",Aaa/Tpa**2),("dpm_g_tg_c_ad",Aad/(Tpa*Tpd)),("dpm_g_tg_c_dd",Add/Tpd**2)): colt(n,v,"calibrated covariance of the anomaly [mas^2/yr^2]: (Tycho-2 sigma + kG^2 Gaia propagated + frame + Gaia parallax error x leak) over the baselines; radial-velocity variance not included")
-Ha=sTa+Cg[:,0,0]+vaa+sp2*Lra**2; Hd=sTd+Cg[:,1,1]+vdd+sp2*Lde**2; Hx=sTx+Cg[:,0,1]+vad+sp2*Lra*Lde
+Vaa=svT**2*T.rv_sens_ra.values**2; Vdd=svT**2*T.rv_sens_dec.values**2; Vad=svT**2*T.rv_sens_ra.values*T.rv_sens_dec.values      # radial-velocity uncertainty
+Aaa=sTa+gaa+vaa+sp2*Lra**2+Vaa; Add=sTd+gdd+vdd+sp2*Lde**2+Vdd; Aad=sTx+gad+vad+sp2*Lra*Lde+Vad
+for n,v in (("dpm_g_tg_c_aa",Aaa/Tpa**2),("dpm_g_tg_c_ad",Aad/(Tpa*Tpd)),("dpm_g_tg_c_dd",Add/Tpd**2)): colt(n,v,"calibrated covariance of the anomaly [mas^2/yr^2]: (Tycho-2 sigma + gaia_k^2 x Gaia propagated + frame + Gaia parallax error x leak + radial-velocity uncertainty) over the baselines")
+Ha=sTa+Cg[:,0,0]+vaa+sp2*Lra**2+Vaa; Hd=sTd+Cg[:,1,1]+vdd+sp2*Lde**2+Vdd; Hx=sTx+Cg[:,0,1]+vad+sp2*Lra*Lde+Vad
 for n,v in (("pm_tg_c_aa",Ha/Tpa**2),("pm_tg_c_ad",Hx/(Tpa*Tpd)),("pm_tg_c_dd",Hd/Tpd**2)): colt(n,v,"calibrated covariance of pm_tg [mas^2/yr^2]")
 for n,v in (("pm_tg_g_c_aa",Cg[:,0,3]/Tpa),("pm_tg_g_c_ad",Cg[:,0,4]/Tpa),("pm_tg_g_c_da",Cg[:,1,3]/Tpd),("pm_tg_g_c_dd",Cg[:,1,4]/Tpd)): colt(n,v,"covariance between pm_tg (first index) and pm_g (second) [mas^2/yr^2]")
-ra_=ca_+TO.persp_dra.values; rd_=cd_+TO.persp_ddec.values; dt_=Aaa*Add-Aad**2
-colt("chi2_pm",(Add*ra_**2-2*Aad*ra_*rd_+Aaa*rd_**2)/dt_,"chi2 (2 dof) of the anomaly (perspective term for the Gaia radial velocity added) in its calibrated covariance; same as the position-space chi2")
-colt("p_core",TC.p_core.values,"posterior probability, under the Tycho-2 mixture, that the entry is unperturbed at Tycho-2 precision: the core plus the companion components whose extra variance is below a quarter of the core variance (a calibration diagnostic, not a detection statistic)")
+dt_=Aaa*Add-Aad**2
+colt("chi2_pm",(Add*ca_**2-2*Aad*ca_*cd_+Aaa*cd_**2)/dt_,"chi2 (2 dof) of dpm_g_tg in dpm_g_tg_c_*; same as the position-space chi2")
+# p_core and p_null_emp of step 34 are for v_r = 0. Where the perspective term or its uncertainty moves chi2 by more than 1%, both are
+# evaluated again here with the same model: mixture weights and scales of tycho_model.json, the null distribution of the star's class
+# as the step function of chi2 that step 34 tabulated.
+Sa,Sx,Sd=(TC[c].values for c in ("tot_c_aa","tot_c_ad","tot_c_dd")); q2=lambda a,x,b,u,v:(b*u*u-2*x*u*v+a*v*v)/(a*b-x*x)
+u34,v34=ca0+fa-TC.frame_dra.values,cd0+fd-TC.frame_ddec.values      # with step 34's frame term (another colour proxy for the few rows without a Gaia colour)
+c34=TC.chi2_pos.values; cnew=q2(Sa+Vaa,Sx+Vad,Sd+Vdd,u34+pTa,v34+pTd); pc_=TC.p_core.values.copy(); pn_=TC.p_null_emp.values.copy(); mv=np.isfinite(c34)&np.isfinite(cnew)&(np.abs(cnew-c34)>0.01*(1e-3+c34))
+assert np.nanmax(np.abs(q2(Sa,Sx,Sd,u34,v34)-c34)/(1+c34))<1e-6,"step 34's residuals are not the v_r = 0 residuals of this step"
+def tyc_pcore(k,a,x,b,u,v):
+    e=np.r_[0.0,np.array(TM["companion_scales_mas_per_mas"])**2,0.0][:,None]*np.clip(np.nan_to_num(p_[k]),0,None)[None,:]**2; e[-1]=TM["junk_mas"]**2
+    dd=(a+e)*(b+e)-x**2; lg_=-0.5*np.log(dd)-0.5*((b+e)*u**2-2*x*u*v+(a+e)*v**2)/dd+np.log(np.array(TM["w"]).T+1e-300)[:,TC.marker_class.values[k].astype(int)]
+    lg_=np.exp(lg_-lg_.max(0)); keep=e<0.25*0.5*(a+b)[None,:]; keep[0]=True; return (lg_*keep).sum(0)/lg_.sum(0)
+k=np.flatnonzero(mv); assert np.allclose(tyc_pcore(k,Sa[k],Sx[k],Sd[k],u34[k],v34[k]),pc_[k],atol=1e-6),"p_core of step 34 not reproduced"
+pc_[k]=tyc_pcore(k,(Sa+Vaa)[k],(Sx+Vad)[k],(Sd+Vdd)[k],(u34+pTa)[k],(v34+pTd)[k])
+for c_ in pd.unique(TC.null_class.dropna()):
+    w_=np.flatnonzero((TC.null_class.values==c_)&np.isfinite(TC.p_null_emp.values)); w_=w_[np.argsort(c34[w_],kind="stable")]; j=np.flatnonzero(mv&(TC.null_class.values==c_)&np.isfinite(pn_))
+    if len(j): pn_[j]=TC.p_null_emp.values[w_][np.clip(np.searchsorted(c34[w_],cnew[j]),0,len(w_)-1)]
+print("Tycho-2 rows whose p_core and p_null_emp are re-evaluated with the perspective term:",len(k))
+colt("p_core",pc_,"posterior probability, under the Tycho-2 mixture, that the entry is unperturbed at Tycho-2 precision: the core plus the companion components whose extra variance is below a quarter of the core variance (a calibration diagnostic, not a detection statistic)")
 colt("marker_class",pd.array(TC.marker_class.values,dtype="Int64"),"class of the Gaia marker used for the mixture weights: RUWE < 1.2, 1.2-1.4, 1.4-2, 2-4, 4-10, > 10 (0..5); 6 = no RUWE")
 colt("null_class",TC.null_class.values,"class of the empirical null distribution of chi2_pm (V_T range | hip/tyc | blend | bright_nb)")
-colt("p_null_emp",TC.p_null_emp.values,"empirical false-alarm probability of chi2_pm: fraction of the held-out quiet reference stars of the same class with a larger chi2 (thresholds in model.json)")
+colt("p_null_emp",pn_,"empirical false-alarm probability of chi2_pm: fraction of the held-out quiet reference stars of the same class with a larger chi2 (thresholds in model.json)")
 # flags (TGCA-style): bit 1 blend (position flag D/P), 2 Hipparcos star with a non-standard solution (component, acceleration,
 # orbital, VIM, stochastic) or inconsistent scan records, 4 no own Tycho-1 geometry (leak from neighbours), 8 bright neighbour,
 # 16 more than one Gaia source within 3", 32 no five/six-parameter Gaia counterpart
@@ -340,10 +372,12 @@ def sha(p):
 try: commit=subprocess.run(["git","-C",cfg.REPO,"rev-parse","HEAD"],capture_output=True,text=True).stdout.strip(); dirty=bool(subprocess.run(["git","-C",cfg.REPO,"status","--porcelain","--untracked-files=no"],capture_output=True,text=True).stdout.strip())
 except Exception: commit,dirty="unknown",True
 files=[f for f in ("hipparcos.parquet","tycho2.parquet","candidates.parquet","model.json") if os.path.exists(os.path.join(out,f))]
-json.dump(dict(release=rel,version=ver,rehearsal=cfg.C.get("rehearsal"),release_config={k:v for k,v in cfg.C.items() if k!="rehearsal"},config_override=cfg.OVERRIDDEN or None,route=os.environ.get("CAL_INPUT_ROUTE") or cfg.ROUTE or "tap",      # (v0.3.1) CAL_INPUT_ROUTE: where the Gaia rows of the work folder came from (step 30 itself reads only local products, so its CAL_ROUTE is not that)
+doi=cfg.CATALOGUE_DOI if ver==cfg.CATALOGUE_VERSION and not cfg.C.get("rehearsal") else None
+json.dump(dict(release=rel,version=ver,doi=doi,rehearsal=cfg.C.get("rehearsal"),release_config={k:v for k,v in cfg.C.items() if k!="rehearsal"},config_override=cfg.OVERRIDDEN or None,route=os.environ.get("CAL_INPUT_ROUTE") or cfg.ROUTE or "tap",      # (v0.3.1) CAL_INPUT_ROUTE: where the Gaia rows of the work folder came from (step 30 itself reads only local products, so its CAL_ROUTE is not that)
 built=datetime.datetime.utcnow().isoformat(timespec="seconds")+"Z",git_commit=commit,git_dirty=dirty,fit=fit,rows=dict(hipparcos=len(H),tycho2=tyc_n),sha256={f:sha(os.path.join(out,f)) for f in files}),open(os.path.join(out,"MANIFEST.json"),"w"),indent=1)
 with open(os.path.join(out,"README.md"),"w") as f:
     f.write(f"# Hipparcos and Tycho-2 positions calibrated against Gaia {rel.upper()} ({ver})\n\nBuilt by `scripts/30_build_catalogue.py {fit} {ver}`; provenance in `MANIFEST.json`, fitted numbers in `model.json`.\n"
+            +(f"Please cite https://doi.org/{doi} and the version. Licence of the catalogue files: CC-BY-4.0.\n" if doi else "")
             +(f"**{cfg.C['rehearsal']}**\n\n" if cfg.C.get("rehearsal") else "")+
             f"Reference epoch of the Gaia release: J{cfg.REF_EPOCH}. Scale parameters: "+", ".join(f"{k} = {v:.4g}" for k,v in model["scale_parameters"].items())+".\n\n"
             +"Parallax offset (Hipparcos minus Gaia): "+", ".join(f"{k} = {v:.4f} mas" for k,v in PLXCONV.items() if isinstance(v,float))+". "+PLXCONV["note"]+".\n\n")

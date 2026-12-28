@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use the HipTyc catalogue, please cite it with this DOI and state the version."
+title: "HipTyc: Hipparcos and Tycho-2 calibrated against Gaia DR4 (and DR3)"
+type: dataset
+version: v0.5
+doi: 10.5281/zenodo.25732223
+url: "https://github.com/sefffal/HipTyc"
+license: CC-BY-4.0
+authors:
+  - family-names: Thompson
+    given-names: William
+    affiliation: "NRC Herzberg Astronomy and Astrophysics; University of Victoria"
+  - family-names: Blakely
+    given-names: Dori
+    affiliation: "Max Planck Institute for Astronomy"

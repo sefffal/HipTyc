@@ -22,11 +22,21 @@ Fitting: EM for the weights and beta (closed form), Nelder-Mead for the few scal
 import os, numpy as np, pandas as pd
 from scipy.optimize import minimize
 import config as cfg
-from calib import backprop_with_jac, gaia_cov5, rot_design, vsh, vsh_degree
+from calib import backprop_with_jac, gaia_cov5, offset_mas, propagate, rot_design, vsh, vsh_degree
 import frame_basis as fb
 SCALES=10**np.arange(-1.5,2.01,0.5); JUNK=300.0; VOUT=np.array([0.0,9.0])
 GBINS=[6,7,8,9,10]                # magnitude bins of the earlier per-bin fits
 MARKER_EDGES=[1,2,3,5,10,30]      # classes of the marker significance: <1, 1-2, 2-3, 3-5, 5-10, 10-30, >30, then "no marker"
+
+RV_BAD=5.0      # km/s: a Gaia radial velocity with a larger uncertainty is replaced by the literature value, where there is one
+def literature_rv(hip,rv,sig,release):
+    """Radial velocity per star for EVALUATING the catalogue: the release's own (rv, sig; sig has the 0.5 km/s floor, 30 where there
+    is none), or the value of literature_rv.csv for a star of that table whose own is missing or uncertain by more than RV_BAD.
+    Returns rv, sig, source, reference. The calibration sample keeps the release's own velocities."""
+    L=pd.read_csv(os.path.join(os.path.dirname(os.path.abspath(__file__)),"literature_rv.csv"),comment="#").set_index("hip")
+    q=L.reindex(pd.to_numeric(pd.Series(hip),errors="coerce").astype("Float64").to_numpy(dtype=float,na_value=np.nan)); rv=np.asarray(rv,float); has=np.isfinite(rv); use=np.isfinite(q.rv.values)&(~has|(np.asarray(sig)>RV_BAD))
+    return (np.where(use,q.rv.values,rv),np.where(use,np.hypot(q.rv_error.values,0.5),sig),
+            np.where(use,"literature",np.where(has,"gaia_"+release,"none")),np.where(use,q.reference.values.astype(object),""))
 
 def load_sample(gmin=-99,gmax=99,legacy=False,calibration=True):
     """Calibration sample with the 3x3 covariance pieces. legacy=True drops the position-parallax covariances and fixes
@@ -39,6 +49,11 @@ def load_sample(gmin=-99,gmax=99,legacy=False,calibration=True):
     m["in_calibration"]=sel
     if not calibration: sel=np.isfinite(m.dra)&np.isfinite(m.uw)&np.isfinite(m.tstar)
     d=m[sel].merge(O,on="hip").reset_index(drop=True); N=len(d); ts=d.tstar.clip(-1.5,1.5).values
+    if not calibration:      # evaluation of the catalogue: literature radial velocities where the release has none
+        v,sv,d["rv_source"],d["rv_reference"]=literature_rv(d.hip.values,d.radial_velocity.values,d.sig_rv.values,cfg.RELEASE)
+        x=[d[c].values for c in ("ra","dec","parallax","pmra","pmdec")]; r0,q0,*_=propagate(*x,d.radial_velocity.values,-cfg.T+ts); r1,q1,*_=propagate(*x,v,-cfg.T+ts)
+        o=offset_mas(r0,q0,r1,q1); k=(d.rv_source=="literature").values
+        d["dra"]+=np.where(k,o[0],0.0); d["ddec"]+=np.where(k,o[1],0.0); d["radial_velocity"]=v; d["sig_rv"]=sv
     P=np.zeros((N,3,5)); P[:,0,0]=1; P[:,0,3]=ts; P[:,1,1]=1; P[:,1,4]=ts; P[:,2,2]=1
     CH=np.einsum("nij,njk,nlk->nil",P,np.stack(d["cov"].values).reshape(N,5,5),P)*d.uw.values[:,None,None]**2
     CA=np.einsum("nij,njk,nlk->nil",P,np.stack(d["cov_att"].values).reshape(N,5,5),P)

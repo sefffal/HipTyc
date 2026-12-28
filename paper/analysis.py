@@ -14,7 +14,7 @@ from astropy.table import Table
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(R, "paper"); TAB = os.path.join(OUT, "tables"); FIG = os.path.join(OUT, "figures")
 os.makedirs(TAB, exist_ok=True); os.makedirs(FIG, exist_ok=True)
-VER = os.environ.get("CAL_VERSION", "v0.4")
+VER = os.environ.get("CAL_VERSION", "v0.5")
 CAT = {r: os.path.join(R, "catalogues", r, VER) for r in ("dr3", "dr4")}
 RUN = {r: os.path.join(os.environ.get(f"CAL_WORKDIR_{r.upper()}", os.path.join(R, "runs", r)), "data") for r in ("dr3", "dr4")}
 REF = {"dr3": 2016.0, "dr4": 2017.5}
