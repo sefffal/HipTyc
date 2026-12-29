@@ -377,7 +377,7 @@ json.dump(dict(release=rel,version=ver,doi=doi,rehearsal=cfg.C.get("rehearsal"),
 built=datetime.datetime.utcnow().isoformat(timespec="seconds")+"Z",git_commit=commit,git_dirty=dirty,fit=fit,rows=dict(hipparcos=len(H),tycho2=tyc_n),sha256={f:sha(os.path.join(out,f)) for f in files}),open(os.path.join(out,"MANIFEST.json"),"w"),indent=1)
 with open(os.path.join(out,"README.md"),"w") as f:
     f.write(f"# Hipparcos and Tycho-2 positions calibrated against Gaia {rel.upper()} ({ver})\n\nBuilt by `scripts/30_build_catalogue.py {fit} {ver}`; provenance in `MANIFEST.json`, fitted numbers in `model.json`.\n"
-            +(f"Please cite https://doi.org/{doi} and the version. Licence of the catalogue files: CC-BY-4.0.\n" if doi else "")
+            +(f"Please cite https://doi.org/{doi} and the version. Licence of the catalogue files: CC-BY-NC-4.0.\n" if doi else "")
             +(f"**{cfg.C['rehearsal']}**\n\n" if cfg.C.get("rehearsal") else "")+
             f"Reference epoch of the Gaia release: J{cfg.REF_EPOCH}. Scale parameters: "+", ".join(f"{k} = {v:.4g}" for k,v in model["scale_parameters"].items())+".\n\n"
             +"Parallax offset (Hipparcos minus Gaia): "+", ".join(f"{k} = {v:.4f} mas" for k,v in PLXCONV.items() if isinstance(v,float))+". "+PLXCONV["note"]+".\n\n")

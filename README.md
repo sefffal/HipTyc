@@ -147,5 +147,5 @@ Everything release-specific is in `scripts/config.py`; a JSON file named by `CAL
 
 For copyright purposes, the authors are William Thompson (NRC HAA; UVic) and Dori Blakely (MPIA).
 The code is under the MIT licence (`LICENSE`); the catalogue files are under
-[CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). If you use the catalogue, please cite [doi:10.5281/zenodo.25732223](https://doi.org/10.5281/zenodo.25732223) and state
+[CC-BY-NC-4.0](https://creativecommons.org/licenses/by-nc/4.0/). If you use the catalogue, please cite [doi:10.5281/zenodo.25732223](https://doi.org/10.5281/zenodo.25732223) and state
 the version (`CITATION.cff`).
